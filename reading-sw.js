@@ -2,7 +2,9 @@
    already stored on this device open with no network (subway mode). Every other path on
    the site is left completely untouched. Served stale-while-revalidate: instant loads
    from cache, refreshed in the background for the next visit. */
-var CACHE = 'phloem-shell-v258';
+var CACHE = 'phloem-shell-v259';
+// Download the optional full paper only when a reader opens it.
+var SAMPLE_PAPER = '/assets/phloem-sample/Lee-et-al-2020-tomato-detection.pdf';
 /* The app itself is network-first: online opens always get the newest deploy, the cache
    only answers when the network can't. Libraries and fonts stay stale-while-revalidate. */
 var NETWORK_FIRST = ['/reading.html', '/reading.css', '/reading.js', '/reading-ink.js', '/reading-stickies.js', '/reading-keeps.js', '/reading-excerpts.js', '/reading-excerpts-view.js', '/reading-lists.js', '/reading-lists-view.js', '/reading-shelves.js', '/reading-voice.js', '/reading-workspace.js', '/reading-workspace-viewport.js', '/reading-workspace-view.js', '/reading-workspace-pdf.js', '/reading-workspace.css', '/reading-folds.js', '/reading-pdf-projection.js', '/reading-fold-view.js', '/reading-fold.css', '/carrel.webmanifest'];
@@ -86,8 +88,21 @@ function networkOrSlowCache(path, network) {
 self.addEventListener('fetch', function (e) {
   if (e.request.method !== 'GET') return;
   var url = new URL(e.request.url);
-  if (url.origin !== location.origin || SHELL.indexOf(url.pathname) < 0) return;
+  if (url.origin !== location.origin) return;
   var path = url.pathname;
+  if (path === SAMPLE_PAPER) {
+    e.respondWith(caches.open(CACHE).then(async function (cache) {
+      var cached = await cache.match(path);
+      if (cached) return cached;
+      var response = await fetch(e.request);
+      if (response.ok) {
+        try { await cache.put(path, response.clone()); } catch (error) { /* Storage may be full. */ }
+      }
+      return response;
+    }));
+    return;
+  }
+  if (SHELL.indexOf(path) < 0) return;
   if (NETWORK_FIRST.indexOf(path) >= 0) {
     /* no-cache: revalidate with the server every open — GitHub Pages' max-age=600
        otherwise lets the browser serve a stale app for up to ten minutes. */

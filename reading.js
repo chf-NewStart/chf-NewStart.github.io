@@ -1390,9 +1390,12 @@
   }
   /* Safari's "Block All Cookies" makes localStorage itself throw; an unguarded read
      this early would abort the whole script and leave a blank page. */
-  var savedTheme = null; try { savedTheme = localStorage.getItem('readingRoom.theme'); } catch(e){}
+  function preferredDark() {
+    try { return localStorage.getItem('readingRoom.theme') === 'dark'; }
+    catch (error) { return false; }
+  }
   try{var savedPaperAppearance=localStorage.getItem(PAPER_APPEARANCE_KEY);if(['original','cream','inverted'].indexOf(savedPaperAppearance)>=0)paperAppearance=savedPaperAppearance;}catch(e){}
-  applyTheme(savedTheme ? savedTheme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches);
+  applyTheme(preferredDark());
   byId('themeBtn').onclick = function(){
     var dark = document.documentElement.dataset.theme !== 'dark';
     try { localStorage.setItem('readingRoom.theme', dark ? 'dark' : 'light'); } catch(e){}
@@ -1400,6 +1403,36 @@
     if (comfort && comfort.nightThemeAuto) { comfort.nightThemeAuto = false; saveComfortSoon(); }
     applyTheme(dark);
   };
+  // Position a single noninteractive layer behind the library. Cards and text keep their own colors.
+  (function libraryCursorLight() {
+    var body = document.body, layer = document.createElement('div');
+    var motion = matchMedia('(prefers-reduced-motion: no-preference)');
+    var frame = 0, x = 0, y = 0;
+    layer.className = 'library-cursor-light';
+    layer.setAttribute('aria-hidden', 'true');
+    function reset() {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      body.classList.remove('cursor-light-active');
+    }
+    function paint() {
+      frame = 0;
+      if (!motion.matches || !body.classList.contains('library-view') || document.documentElement.dataset.theme === 'dark') return;
+      if (!layer.isConnected) body.appendChild(layer);
+      layer.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0) translate(-50%,-50%)';
+      body.classList.add('cursor-light-active');
+    }
+    document.addEventListener('pointermove', function (event) {
+      if (event.pointerType !== 'mouse' || !motion.matches || !body.classList.contains('library-view') || document.documentElement.dataset.theme === 'dark') return;
+      x = event.clientX;
+      y = event.clientY;
+      if (!frame) frame = requestAnimationFrame(paint);
+    }, { passive: true });
+    document.addEventListener('pointerdown', function (event) { if (event.pointerType !== 'mouse') reset(); }, { passive: true });
+    document.documentElement.addEventListener('pointerleave', reset);
+    window.addEventListener('blur', reset);
+    motion.addEventListener('change', reset);
+  })();
   var historyEcho=0,navFromPop=false;
   function consumeReaderHistory(){
     // Never queue two traversals: WebKit may coalesce them into one popstate.
@@ -2299,7 +2332,7 @@
     var shelf=byId('shelf'),oldCategoryRail=shelf.querySelector('.paper-category-rail'),categoryScroll=oldCategoryRail?[oldCategoryRail.scrollLeft,oldCategoryRail.scrollTop]:[0,0];shelf.classList.toggle('library-list-mode',libraryViewMode==='list'&&!q);shelf.classList.toggle('library-search-mode',!!q);shelf.classList.remove('review-workspace-open');shelf.innerHTML='';
     if(!list.length){
       if(libraryHydrating){shelf.innerHTML='<div class="shelf-loading" role="status" aria-live="polite"><span class="shelf-loading-mark" aria-hidden="true"></span><div><b>Opening your library</b><span>Restoring papers and review work…</span></div></div>';return;}
-      if(!state.chapters.length&&libraryDriveRestoreArmed&&gdriveOn()){shelf.innerHTML='<div class="shelf-drive-restore" role="status" aria-live="polite"><span class="shelf-drive-mark" aria-hidden="true">☁</span><div><b>Your library is in Google Drive</b><span>'+(libraryDriveRestoreMessage?esc(libraryDriveRestoreMessage):'Google needs one tap before Phloem can restore it on this device.')+'</span><button class="button" id="restoreDriveLibraryBtn" type="button">Restore library</button><small>Your papers and review work are not gone. This gives Google permission to open the private app folder.</small></div></div>';return;}
+      if(!state.chapters.length&&libraryDriveRestoreArmed&&gdriveOn()){shelf.innerHTML='<div class="shelf-drive-restore" role="status" aria-live="polite"><span class="shelf-drive-mark" aria-hidden="true">☁</span><div><b>Your library is in Google Drive</b><span>'+(libraryDriveRestoreMessage?esc(libraryDriveRestoreMessage):'Google needs one tap before Phloem can restore it on this device.')+'</span><button class="button" id="restoreDriveLibraryBtn" type="button">Restore library</button><small>Your papers and review work are not gone. This gives Google permission to open the private app folder.</small></div></div>';byId('restoreDriveLibraryBtn').onclick=function(){gdriveSync(true);};return;}
       shelf.innerHTML='<div class="shelf-empty"><div><b>'+(state.chapters.length?(libraryOfflineOnly?'No offline papers yet':'Nothing found'):'Start with a paper')+'</b>'+(state.chapters.length?(libraryOfflineOnly?'Download a PDF for offline reading, or turn off the Offline filter.':'Try another title, passage, note, author, or tag.'):'Add a PDF or Word draft, or bring a manuscript and its reviewer comments together.')+'</div></div>';return;
     }
     if(q){renderLibrarySearchResults(shelf,list,thinkingHitsByPaper,paperMatches,q);return;}
@@ -2791,6 +2824,25 @@
     reviewPairPaper=null;reviewPairComments=null;byId('reviewPaperFile').value='';byId('reviewCommentsFile').value='';byId('reviewCombinedFile').value='';byId('reviewPaperName').textContent='PDF or Word document';byId('reviewCommentsName').textContent='Word or text document';byId('reviewPairImportBtn').disabled=true;byId('reviewPairFields').classList.add('hidden');byId('reviewPairModeBtn').setAttribute('aria-expanded','false');byId('reviewImportStatus').textContent='';setTaskProgress('reviewImportProgress',false);
   }
   byId('importPdfBtn').onclick = function(){byId('addDialog').showModal();};
+  var samplePaperButton = byId('openSamplePaper');
+  if (samplePaperButton) samplePaperButton.onclick = async function () {
+    var label = samplePaperButton.textContent;
+    samplePaperButton.disabled = true;
+    samplePaperButton.textContent = 'Opening sample…';
+    try {
+      await startupStateRecovery;
+      var source = new URL(samplePaperButton.dataset.file, location.href);
+      var response = await fetch(source, { credentials: 'same-origin' });
+      if (!response.ok) throw new Error('The sample paper could not be opened.');
+      var file = new File([await response.blob()], decodeURIComponent(source.pathname.split('/').pop()), { type: 'application/pdf' });
+      await importPdf(file, '', '', samplePaperButton);
+    } catch (error) {
+      showError(error.message || 'The sample paper could not be opened.');
+    } finally {
+      samplePaperButton.textContent = label;
+      samplePaperButton.disabled = false;
+    }
+  };
   byId('addDeviceBtn').onclick = function(){ if(location.protocol==='file:'){ closeAddDialog();byId('launchDialog').showModal(); return; } closeAddDialog();byId('pdfFile').click(); };
   byId('addReviewBtn').onclick = function(){closeAddDialog();resetReviewImport();byId('reviewImportDialog').showModal();};
   byId('reviewLayerFileBtn').onclick=function(){byId('reviewLayerFile').click();};
@@ -3932,7 +3984,6 @@
      as a real reflector throws a lumpy pool. The page keeps a readable floor everywhere; the
      room's darkness comes from the desk colour. It is not a theme: it turns the interface dark
      while on (and back when off, unless the reader chose a theme meanwhile). */
-  function preferredDark(){var t=null;try{t=localStorage.getItem('readingRoom.theme');}catch(e){}return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches;}
   function nightRandom(seed){return function(){seed=seed+0x6D2B79F5|0;var t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
   function nightLobeField(){
     if(nightLobes)return nightLobes;
@@ -12709,16 +12760,56 @@
   var GDRIVE_KEY='readingRoom.gdrive.v1',GDRIVE_FILE='carrel-library.json';
   var gdriveCfg=null,gdriveToken=null,gdriveTokenAt=0,gdriveEmail='',gdriveTokenClient=null,gdriveSyncing=false;
   try{gdriveCfg=JSON.parse(localStorage.getItem(GDRIVE_KEY));}catch(e){}
-  /* The token rides in the same record as the on/off switch — like the GitHub token
-     above, it never leaves this browser, and it can only see the hidden app folder
-     for at most an hour. A page reopened within that hour syncs with no popup at all. */
-  if(gdriveCfg){gdriveEmail=gdriveCfg.email||'';if(gdriveCfg.tok&&gdriveCfg.tokAt){gdriveToken=gdriveCfg.tok;gdriveTokenAt=+gdriveCfg.tokAt||0;}}
+  var gdriveNeedsSignIn = false, gdriveConnecting = false;
+  if (gdriveCfg) {
+    gdriveEmail = gdriveCfg.email || '';
+    if (!window.PHLOEM_NATIVE && gdriveCfg.tok && gdriveCfg.tokAt) {
+      gdriveToken = gdriveCfg.tok;
+      gdriveTokenAt = +gdriveCfg.tokAt || 0;
+    }
+  }
   function gdriveOn(){return !!(gdriveCfg&&gdriveCfg.on);}
   function gdriveTokenFresh(){return !!gdriveToken&&now()-gdriveTokenAt<50*60*1000;}
-  function gdriveSaveAuth(){
-    if(!gdriveCfg)return;
-    gdriveCfg.tok=gdriveToken||'';gdriveCfg.tokAt=gdriveToken?gdriveTokenAt:0;if(gdriveEmail)gdriveCfg.email=gdriveEmail;
-    try{localStorage.setItem(GDRIVE_KEY,JSON.stringify(gdriveCfg));}catch(e){}
+  function gdriveSaveAuth() {
+    if (!gdriveCfg) return;
+    if (window.PHLOEM_NATIVE) {
+      delete gdriveCfg.tok;
+      delete gdriveCfg.tokAt;
+    } else {
+      gdriveCfg.tok = gdriveToken || '';
+      gdriveCfg.tokAt = gdriveToken ? gdriveTokenAt : 0;
+    }
+    if (gdriveEmail) gdriveCfg.email = gdriveEmail;
+    try { localStorage.setItem(GDRIVE_KEY, JSON.stringify(gdriveCfg)); } catch (error) {}
+  }
+  async function restoreNativeDrive(result) {
+    // A retained Google grant also restores the switch if WebKit lost its local settings.
+    // An explicit disconnect is kept separately, including if it happened while offline.
+    if (result.signedIn === true && !gdriveCfg) gdriveCfg = { on: true };
+    gdriveNeedsSignIn = gdriveOn() && result.signedIn === false;
+    gdriveSaveAuth();
+    fillSettings();
+    renderShelf();
+    if (gdriveOn() && !gdriveNeedsSignIn) {
+      await startupDuplicateRepair;
+      await gdriveSync(false);
+    }
+  }
+  function setLibraryDriveStatus(message) {
+    var status = byId('libraryDriveStatus');
+    if (status) status.textContent = message;
+  }
+  function renderLibraryDrive() {
+    var button = byId('libraryDriveBtn');
+    if (!button) return;
+    button.hidden = location.protocol === 'file:' || !!(window.PHLOEM_NATIVE && !window.PHLOEM_GOOGLE_DRIVE);
+    var busy = gdriveConnecting || gdriveSyncing;
+    var label = gdriveConnecting ? 'Connecting…' : gdriveSyncing ? 'Syncing…' :
+      gdriveNeedsSignIn ? 'Reconnect Google Drive' : gdriveOn() ? 'Sync now' : 'Connect Google Drive';
+    button.querySelector('span').textContent = label;
+    button.title = gdriveOn() && !gdriveNeedsSignIn ? 'Sync your library with Google Drive' : label;
+    button.disabled = !!busy;
+    button.setAttribute('aria-busy', String(!!busy));
   }
   /* Knowing which account was picked lets every later renewal skip the account
      chooser — the popup opens and closes itself with nothing to click. */
@@ -12729,19 +12820,17 @@
       .then(function(d){if(d&&d.user&&d.user.emailAddress){gdriveEmail=d.user.emailAddress;gdriveSaveAuth();}})
       .catch(function(){});
   }
-  /* Rule of the popup road: Google will only hand out a token during a real user
-     gesture. When a background sync finds the token stale, Phloem does not let a
-     doomed popup end in "needs attention" — it waits for the next tap and finishes
-     the sync inside it. */
-  function gestureLive(){return !!(navigator.userActivation&&navigator.userActivation.isActive);}
-  var gdriveArmed=false;
-  function gdriveArmGestureSync(){
-    if(gdriveArmed||!gdriveOn())return;gdriveArmed=true;
-    if(!state.chapters.length){libraryDriveRestoreArmed=true;if(!libraryDriveRestoreMessage)libraryDriveRestoreMessage='Google needs one tap before Phloem can restore it on this device.';if(!libraryHydrating)renderShelf();}
-    syncUi('☁ tap to sync');
-    /* In zen a click is a page turn, not permission: the popup would also boot
-       the browser out of fullscreen. Stay armed and wait for a tap at the desk. */
-    addEventListener('click',function(){gdriveArmed=false;if(zenOn){gdriveArmGestureSync();return;}if(!gdriveOn())return;var restoring=!state.chapters.length;if(restoring){libraryDriveRestoreArmed=false;libraryHydrating=true;renderShelf();}Promise.resolve(gdriveSync(true)).finally(function(){if(restoring){libraryHydrating=false;renderShelf();updateReviewBadge();}});},{capture:true,once:true});
+  // Browser renewals can open a Google window. Only a deliberate sync action starts one.
+  var gdriveArmed = false;
+  function gdriveWaitForSyncClick() {
+    if (gdriveArmed || !gdriveOn()) return;
+    gdriveArmed = true;
+    if (!state.chapters.length) {
+      libraryDriveRestoreArmed = true;
+      if (!libraryDriveRestoreMessage) libraryDriveRestoreMessage = 'Choose Restore library to resume Google Drive sync.';
+      if (!libraryHydrating) renderShelf();
+    }
+    syncUi('☁ Drive · tap to sync');
   }
   /* Google is blocked in mainland China, where its requests hang instead of failing.
      Drive sync holds the sync queue while it runs, so a hang would stall iCloud and
@@ -12765,24 +12854,25 @@
        would orphan the first caller and strand its promise. */
     if(gdriveTokenPending)return gdriveTokenPending;
     var nativeGoogle=nativeGooglePlugin(),request;
+    if (!nativeGoogle && !interactive) { gdriveWaitForSyncClick(); return Promise.reject(new Error('Choose Sync now to renew Google Drive access.')); }
     if(nativeGoogle)request=nativeGoogle.getToken({interactive:!!interactive,hint:gdriveEmail||''}).then(function(result){
       if(!result||!result.accessToken)throw new Error('Google sign-in did not return access.');
-      gdriveToken=result.accessToken;gdriveTokenAt=now();gdriveSaveAuth();gdriveLearnEmail(gdriveToken);return gdriveToken;
+      gdriveNeedsSignIn=false;gdriveToken=result.accessToken;gdriveTokenAt=now();gdriveSaveAuth();gdriveLearnEmail(gdriveToken);return gdriveToken;
     },function(error){var failure=new Error(error&&error.message||'Google sign-in failed.');failure.code=error&&error.code;throw failure;});
     else request=loadGis().then(function(){
       return new Promise(function(res,rej){
         if(gdriveTokenFresh())return res(gdriveToken);
         /* A first sign-in walks through passwords and 2FA — give it two minutes.
            Silent renewals come back within seconds or not at all. */
-        var timer=setTimeout(function(){if(!interactive)gdriveArmGestureSync();settle(null,new Error('Google sign-in timed out — tap to try again.'));},interactive?120000:15000);
+        var timer=setTimeout(function(){if(!interactive)gdriveWaitForSyncClick();settle(null,new Error('Google sign-in timed out — tap to try again.'));},interactive?120000:15000);
         function settle(token,error){
           if(gdriveTokenSettle!==settle)return;gdriveTokenSettle=null;clearTimeout(timer);
           if(token)res(token);else rej(error);
         }
         gdriveTokenSettle=settle;
         if(!gdriveTokenClient)gdriveTokenClient=google.accounts.oauth2.initTokenClient({client_id:GDRIVE_CLIENT_ID,scope:'https://www.googleapis.com/auth/drive.appdata',callback:function(){},error_callback:function(err){
-          if(!(err&&err.type==='popup_closed'))gdriveArmGestureSync();
-          var fn=gdriveTokenSettle;if(fn)fn(null,new Error(err&&err.type==='popup_closed'?'Google sign-in was closed':'The sign-in popup was blocked — tap anywhere and Phloem finishes on its own.'));
+          if(!(err&&err.type==='popup_closed'))gdriveWaitForSyncClick();
+          var fn=gdriveTokenSettle;if(fn)fn(null,new Error(err&&err.type==='popup_closed'?'Google sign-in was closed':'Google’s sign-in window was blocked. Choose Sync now to try again.'));
         }});
         gdriveTokenClient.callback=function(resp){
           var fn=gdriveTokenSettle;
@@ -12798,7 +12888,7 @@
            screen only the first time this device ever connects, afterwards a popup
            that opens and closes itself. Never 'consent' — that forced the whole
            permission screen on every manual sync, which read as "reconnect again". */
-        var ask={prompt:''};if(gdriveEmail)ask.hint=gdriveEmail;
+        var ask={prompt:''};if(gdriveEmail)ask.login_hint=gdriveEmail;
         try{gdriveTokenClient.requestAccessToken(ask);}catch(e){settle(null,e);}
       });
     });
@@ -12960,13 +13050,13 @@
     return removed;
   }
   async function gdriveSync(interactive,retried){
-    if(!gdriveOn())return;if(!interactive&&gdriveQuietUntil>now())return;if(!tabMaySync())return;if(gdriveSyncing||penOnGlass()){scheduleSync();return;}
+    if(!gdriveOn())return;if(!interactive&&gdriveQuietUntil>now())return;if(!tabMaySync()){if(interactive)noteTabReadOnly();return;}if(gdriveSyncing||penOnGlass()){scheduleSync();return;}
     /* The iPad bridge calls again after its region/account check. Do not fall back
        to browser OAuth while the native plugin is still becoming available. */
     if(window.PHLOEM_NATIVE&&!nativeGooglePlugin())return;
     /* Native renews a Keychain token silently; a web renewal needs a deliberate tap. */
-    if(!interactive&&!gdriveTokenFresh()&&!nativeGooglePlugin()){gdriveArmGestureSync();return;}
-    gdriveSyncing=true;syncUi('☁ syncing…');
+    if(!interactive&&!gdriveTokenFresh()&&!nativeGooglePlugin()){gdriveWaitForSyncClick();return;}
+    gdriveArmed=false;gdriveSyncing=true;setLibraryDriveStatus('');syncUi('☁ syncing…');
     try{
       var token=await gdriveGetToken(interactive===true);
       var files=await gdriveListAll(token),fileId=null,ownCopy=false;
@@ -12998,38 +13088,63 @@
       await gdrivePruneMergedPdfs(token);
       byId('gdriveStatus').textContent='Synced with your Google Drive.'+(roam.sent?' '+roam.sent+' original file'+(roam.sent===1?'':'s')+' uploaded.':'')+(roam.failed?' '+roam.failed+' upload'+(roam.failed===1?'':'s')+' paused — Phloem resumes on the next sync.':'')+(roam.skipped?' '+roam.skipped+' file'+(roam.skipped===1?' is':'s are')+' over the 200 MB sync limit.':'');
       if(!byId('libraryPage').classList.contains('hidden'))renderShelf();
-      syncUi('☁ Drive · '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}));byId('syncSignal').title='';
+      var syncedAt = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      if (interactive) setLibraryDriveStatus(roam.failed ? 'Library synced. Some files will retry.' : 'Synced at ' + syncedAt);
+      syncUi('☁ Drive · '+syncedAt);byId('syncSignal').title='';
     }catch(e){
       /* A token Google no longer honors is not the user's problem: drop it and take
          one more lap with a fresh sign-in before reporting anything. */
       if(e&&e.auth){gdriveToken=null;gdriveSaveAuth();if(!retried){gdriveSyncing=false;return gdriveSync(interactive,true);}}
       if(!(e&&/GDRIVE_(SIGN_IN_REQUIRED|NOT_CONFIGURED|CANCELLED)/.test(e.code||'')))scheduleSyncRetry();
+      if (e && e.code === 'GDRIVE_SIGN_IN_REQUIRED') { gdriveNeedsSignIn = true; fillSettings(); }
       var reason=e.message||'Drive sync failed';
-      if(!state.chapters.length){libraryDriveRestoreMessage=reason+'. Tap Restore library to try again.';if(!nativeGooglePlugin())gdriveArmGestureSync();}
+      setLibraryDriveStatus(reason);
+      if(!state.chapters.length){libraryDriveRestoreMessage=reason+'. Tap Restore library to try again.';if(!nativeGooglePlugin())gdriveWaitForSyncClick();}
       byId('gdriveStatus').textContent=reason;
       if(gdriveArmed){syncUi('☁ tap to sync');byId('syncSignal').title=reason;}
-      else{syncUi('☁ sync needs attention');byId('syncSignal').title=reason;}
+      else{syncUi('☁ Drive needs attention');byId('syncSignal').title=reason;}
     }
-    gdriveSyncing=false;
+    gdriveSyncing=false;renderLibraryDrive();
   }
   // The Drive twin of iCloudOwnTag: the file version of this device's last upload.
   var gdriveOwnVersion='',gdriveOwnFile='',gdriveOwnPayload='';
-  byId('gdriveConnectBtn').onclick=async function(){
-    var btn=this;btn.disabled=true;byId('gdriveStatus').textContent='Waiting for Google sign-in…';
-    try{
+  async function connectGoogleDrive() {
+    if (gdriveConnecting) return;
+    gdriveConnecting = true;
+    byId('gdriveConnectBtn').disabled = true;
+    setLibraryDriveStatus('');
+    byId('gdriveStatus').textContent = 'Waiting for Google sign-in…';
+    renderLibraryDrive();
+    try {
       await gdriveGetToken(true);
-      /* saveAuth folds the fresh token into the record, so even an immediate
-         reload of this page syncs without another popup */
-      gdriveCfg={on:true,at:now()};gdriveSaveAuth();
-      fillSettings();await gdriveSync(true);
-    }catch(e){byId('gdriveStatus').textContent=e.message||'Could not connect';}
-    btn.disabled=false;
+      gdriveNeedsSignIn = false;
+      gdriveCfg = { on: true, at: now() };
+      gdriveSaveAuth();
+      fillSettings();
+      await gdriveSync(true);
+    } catch (error) {
+      var reason = error.message || 'Could not connect to Google Drive.';
+      byId('gdriveStatus').textContent = reason;
+      setLibraryDriveStatus(reason);
+    } finally {
+      gdriveConnecting = false;
+      byId('gdriveConnectBtn').disabled = false;
+      renderLibraryDrive();
+    }
+  }
+  byId('gdriveConnectBtn').onclick = connectGoogleDrive;
+  if (byId('libraryDriveBtn')) byId('libraryDriveBtn').onclick = function () {
+    if (gdriveOn() && !gdriveNeedsSignIn) return gdriveSync(true);
+    return connectGoogleDrive();
   };
   byId('gdriveSyncBtn').onclick=function(){gdriveSync(true);};
   byId('gdriveOffBtn').onclick=function(){
     if(!confirm('Disconnect Google Drive on this device? The file in your Drive stays there.'))return;
     var nativeGoogle=nativeGooglePlugin();if(nativeGoogle&&nativeGoogle.signOut)nativeGoogle.signOut().catch(function(){});
-    localStorage.removeItem(GDRIVE_KEY);gdriveCfg=null;gdriveToken=null;gdriveTokenAt=0;gdriveEmail='';gdrivePdfStates={};fillSettings();syncUi();renderShelf();
+    gdriveCfg=nativeGoogle?{on:false}:null;gdriveNeedsSignIn=false;gdriveArmed=false;gdriveToken=null;gdriveTokenAt=0;gdriveEmail='';gdrivePdfStates={};
+    if(nativeGoogle)gdriveSaveAuth();else localStorage.removeItem(GDRIVE_KEY);
+    libraryDriveRestoreArmed=false;libraryDriveRestoreMessage='';setLibraryDriveStatus('');
+    fillSettings();syncUi();renderShelf();
   };
 
   /* encrypted GitHub state sync + PDF picker */
@@ -13070,14 +13185,15 @@
   }
   function fillSettings(){
     byId('syncRepo').value=syncCfg?syncCfg.repo||'':'';byId('syncToken').value=syncCfg?syncCfg.token||'':'';byId('syncPass').value=syncCfg?syncCfg.pass||'':'';byId('syncNowBtn').classList.toggle('hidden',!syncCfg);byId('syncOffBtn').classList.toggle('hidden',!syncCfg);fillAiSettings();fillPassSettings();fillResearchSettings();
-    byId('gdriveConnectBtn').textContent=gdriveOn()?'Sign in again':'Connect Google Drive';
+    byId('gdriveConnectBtn').textContent=gdriveNeedsSignIn?'Reconnect Google Drive':'Connect Google Drive';
+    byId('gdriveConnectBtn').classList.toggle('hidden',gdriveOn()&&!gdriveNeedsSignIn);
     byId('gdriveConnectBtn').classList.toggle('button',!gdriveOn());byId('gdriveConnectBtn').classList.toggle('soft-button',gdriveOn());
     byId('gdriveSyncBtn').classList.toggle('hidden',!gdriveOn());byId('gdriveOffBtn').classList.toggle('hidden',!gdriveOn());
-    byId('gdriveStatus').textContent=gdriveOn()?'Connected'+(gdriveEmail?' as '+gdriveEmail:'')+' — your library syncs automatically. PDFs and Word drafts follow you between devices.':'Not connected.';
+    byId('gdriveStatus').textContent=gdriveNeedsSignIn?'Reconnect Google Drive to resume syncing.':gdriveOn()?'Connected'+(gdriveEmail?' as '+gdriveEmail:'')+' — your library syncs automatically. PDFs and Word drafts follow you between devices.':'Not connected.';
     var cloudEnable=byId('icloudEnableBtn'),cloudSync=byId('icloudSyncBtn'),cloudOff=byId('icloudOffBtn'),cloudDelete=byId('icloudDeleteBtn');if(cloudEnable){cloudEnable.classList.toggle('hidden',iCloudOn());cloudSync.classList.toggle('hidden',!iCloudOn());cloudOff.classList.toggle('hidden',!iCloudOn());cloudDelete.classList.toggle('hidden',!iCloudOn());if(!iCloudOn())byId('icloudStatus').textContent='Off — everything stays on '+iCloudDeviceName()+'.';}
     syncUi();refreshInstallUi();
   }
-  function syncUi(msg){var on=!!(syncCfg&&syncCfg.repo&&syncCfg.token&&syncCfg.pass);byId('syncSignal').textContent=msg||(iCloudOn()?'☁ iCloud':on?'☁ '+syncCfg.repo:gdriveOn()?'☁ Google Drive':'this device');byId('syncStatus').textContent=on?'Connected to '+syncCfg.repo+'. Notes are encrypted before upload.':'Off — everything stays on this device.';}
+  function syncUi(msg){renderLibraryDrive();var on=!!(syncCfg&&syncCfg.repo&&syncCfg.token&&syncCfg.pass);byId('syncSignal').textContent=msg||(iCloudOn()?'☁ iCloud':on?'☁ '+syncCfg.repo:gdriveOn()?'☁ Google Drive':'this device');byId('syncStatus').textContent=on?'Connected to '+syncCfg.repo+'. Notes are encrypted before upload.':'Off — everything stays on this device.';}
   byId('syncSaveBtn').onclick=function(){var repo=byId('syncRepo').value.trim(),token=byId('syncToken').value.trim(),pass=byId('syncPass').value;if(!/^[^\/\s]+\/[^\/\s]+$/.test(repo)||!token||!pass){byId('syncStatus').textContent='Add the repo as owner/name, its fine-grained token, and a passphrase.';return;}syncCfg={repo:repo,token:token,pass:pass};localStorage.setItem(SYNC_KEY,JSON.stringify(syncCfg));fillSettings();doSync();};
   byId('syncOffBtn').onclick=function(){if(!confirm('Turn off GitHub sync on this device? Local notes stay here.'))return;localStorage.removeItem(SYNC_KEY);syncCfg=null;fillSettings();};
   byId('syncNowBtn').onclick=function(){doSync();};
@@ -13158,7 +13274,7 @@
       for(var attempt=0;;attempt++){
         var get=await fetch(ghUrl(SYNC_FILE),{headers:{'Authorization':'Bearer '+syncCfg.token,'Accept':'application/vnd.github+json'}}),sha=null;
         if(get.status!==404){
-          if(!get.ok)throw new Error(get.status===401||get.status===403?'Token cannot access this repo':'GitHub returned '+get.status);
+          if(!get.ok)throw new Error(get.status===401||get.status===403?'The GitHub token cannot access this repository.':'GitHub returned '+get.status);
           var j=await get.json();sha=j.sha;
           var enc=atob((j.content||'').replace(/\n/g,''));
           /* GitHub's contents API sends an empty content field for files over 1MB — a full
@@ -13189,7 +13305,7 @@
       syncUi('☁ synced '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}));byId('syncStatus').textContent='Synced to '+syncCfg.repo+'.';byId('syncSignal').title='';
     }catch(e){
       var reason=e.message||'Sync failed';
-      syncUi('☁ sync needs attention');byId('syncSignal').title=reason;byId('syncStatus').textContent=reason;
+      syncUi('☁ GitHub needs attention');byId('syncSignal').title=reason;byId('syncStatus').textContent=reason;
       if(reason!==lastSyncToast&&!byId('readerPage').classList.contains('hidden')){lastSyncToast=reason;showReaderToast('Sync: '+reason.slice(0,80));}
     }syncing=false;
   }
@@ -13291,7 +13407,7 @@
     try{await iCloudPlugin().deleteCloudData();localStorage.removeItem(ICLOUD_KEY);iCloudCfg=null;iCloudDocumentStates=Object.create(null);fillSettings();syncUi();renderShelf();byId('icloudStatus').textContent='The private iCloud copy was deleted. Your local library stays on '+iCloudDeviceName()+'.';}catch(error){byId('icloudStatus').textContent=error&&error.message||'Phloem could not delete the private iCloud copy.';}finally{button.disabled=false;}
   };
   if(window.PHLOEM_NATIVE)window.PHLOEM_ICLOUD={enabled:iCloudOn,sync:iCloudSync};
-  if(window.PHLOEM_NATIVE)window.PHLOEM_GDRIVE={enabled:function(){return gdriveOn();},sync:function(interactive){return gdriveSync(!!interactive);},refresh:function(){fillSettings();syncUi();renderShelf();}};
+  if(window.PHLOEM_NATIVE)window.PHLOEM_GDRIVE={enabled:function(){return gdriveOn();},sync:function(interactive){return gdriveSync(!!interactive);},restore:restoreNativeDrive};
   /* Back from Apple's sign-in page: finish turning iCloud on and show the result. */
   async function webCloudFinishSignIn(){
     if(!webCloudReturnToken||!webCloudConfigured())return;

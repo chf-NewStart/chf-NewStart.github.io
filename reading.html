@@ -36,9 +36,9 @@
   <meta name="apple-mobile-web-app-title" content="Phloem">
   <link rel="preload" href="/fonts/houfu-hand.woff2" as="font" type="font/woff2" crossorigin>
   <meta name="theme-color" content="#f3f0e8">
-  <link rel="stylesheet" href="/reading.css?v=258">
-  <link rel="stylesheet" href="/reading-fold.css?v=258">
-  <link rel="stylesheet" href="/reading-workspace.css?v=258">
+  <link rel="stylesheet" href="/reading.css?v=259">
+  <link rel="stylesheet" href="/reading-fold.css?v=259">
+  <link rel="stylesheet" href="/reading-workspace.css?v=259">
 </head>
 <body class="library-view">
   <header class="masthead">
@@ -83,9 +83,12 @@
 
       <div class="command-bar" id="pdfLinkDrop">
         <button class="button primary" id="importPdfBtn">＋ Add to library</button>
+        <button type="button" class="soft-button" id="libraryDriveBtn" hidden><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18H6a4 4 0 0 1-.7-7.9 6.5 6.5 0 0 1 12.4-1.5A4.8 4.8 0 0 1 18 18h-1"/><path d="M12 20v-9m-3 3 3-3 3 3"/></svg><span>Connect Google Drive</span></button>
+        <button type="button" class="soft-button" id="openSamplePaper" data-file="/assets/phloem-sample/Lee-et-al-2020-tomato-detection.pdf" title="Tomato detection and mass estimation · Lee et al. (2020)">Read sample paper</button>
         <input class="hidden" type="file" id="pdfFile" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple>
         <input class="hidden" type="file" id="pdfFolder" webkitdirectory>
       </div>
+      <div class="link-status" id="libraryDriveStatus" role="status" aria-live="polite"></div>
       <div class="link-status" id="libraryImportStatus" role="status" aria-live="polite"></div>
 
       <div class="library-health library-tidy-offer hidden" id="tidyOffer" role="region" aria-label="Tidy your library">
@@ -1283,25 +1286,25 @@
       if(!hadController||reloading)return;
       refresh();
     });
-    navigator.serviceWorker.register('/reading-sw.js?v=258',{updateViaCache:'none'}).then(function(registration){return registration.update();}).catch(function(){});
+    navigator.serviceWorker.register('/reading-sw.js?v=259',{updateViaCache:'none'}).then(function(registration){return registration.update();}).catch(function(){});
   })();
 </script>
-<script src="/reading-ink.js?v=258" defer></script>
-<script src="/reading-stickies.js?v=258" defer></script>
-<script src="/reading-keeps.js?v=258" defer></script>
-<script src="/reading-excerpts.js?v=258" defer></script>
-<script src="/reading-excerpts-view.js?v=258" defer></script>
-<script src="/reading-lists.js?v=258" defer></script>
-<script src="/reading-shelves.js?v=258" defer></script>
-<script src="/reading-lists-view.js?v=258" defer></script>
-<script src="/reading-voice.js?v=258" defer></script>
-<script src="/reading-workspace.js?v=258" defer></script>
-<script src="/reading-workspace-viewport.js?v=258" defer></script>
-<script src="/reading-workspace-view.js?v=258" defer></script>
-<script src="/reading-workspace-pdf.js?v=258" defer></script>
-<script src="/reading-folds.js?v=258" defer></script>
-<script src="/reading-pdf-projection.js?v=258" defer></script>
-<script src="/reading-fold-view.js?v=258" defer></script>
-<script src="/reading.js?v=258" defer></script>
+<script src="/reading-ink.js?v=259" defer></script>
+<script src="/reading-stickies.js?v=259" defer></script>
+<script src="/reading-keeps.js?v=259" defer></script>
+<script src="/reading-excerpts.js?v=259" defer></script>
+<script src="/reading-excerpts-view.js?v=259" defer></script>
+<script src="/reading-lists.js?v=259" defer></script>
+<script src="/reading-shelves.js?v=259" defer></script>
+<script src="/reading-lists-view.js?v=259" defer></script>
+<script src="/reading-voice.js?v=259" defer></script>
+<script src="/reading-workspace.js?v=259" defer></script>
+<script src="/reading-workspace-viewport.js?v=259" defer></script>
+<script src="/reading-workspace-view.js?v=259" defer></script>
+<script src="/reading-workspace-pdf.js?v=259" defer></script>
+<script src="/reading-folds.js?v=259" defer></script>
+<script src="/reading-pdf-projection.js?v=259" defer></script>
+<script src="/reading-fold-view.js?v=259" defer></script>
+<script src="/reading.js?v=259" defer></script>
 </body>
 </html>

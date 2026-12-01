@@ -7,8 +7,12 @@ import WebKit
 enum PhloemDevice {
     /// Read first on the main thread, by `capacitorDidLoad`.
     static let name: String = {
+        #if targetEnvironment(macCatalyst)
+        return "Mac"
+        #else
         if ProcessInfo.processInfo.isiOSAppOnMac { return "Mac" }
         return UIDevice.current.userInterfaceIdiom == .phone ? "iPhone" : "iPad"
+        #endif
     }()
 
     static var settingsApp: String { name == "Mac" ? "System Settings" : "\(name) Settings" }

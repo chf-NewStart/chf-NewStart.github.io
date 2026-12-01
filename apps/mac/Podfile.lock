@@ -1,0 +1,28 @@
+PODS:
+  - Capacitor (8.5.2):
+    - CapacitorCordova
+  - CapacitorBrowser (8.0.4):
+    - Capacitor
+  - CapacitorCordova (8.5.2)
+
+DEPENDENCIES:
+  - "Capacitor (from `../ipad/node_modules/@capacitor/ios`)"
+  - "CapacitorBrowser (from `../ipad/node_modules/@capacitor/browser`)"
+  - "CapacitorCordova (from `../ipad/node_modules/@capacitor/ios`)"
+
+EXTERNAL SOURCES:
+  Capacitor:
+    :path: "../ipad/node_modules/@capacitor/ios"
+  CapacitorBrowser:
+    :path: "../ipad/node_modules/@capacitor/browser"
+  CapacitorCordova:
+    :path: "../ipad/node_modules/@capacitor/ios"
+
+SPEC CHECKSUMS:
+  Capacitor: 89067779e14fb7ea56af07b4817f45d1f0c2a269
+  CapacitorBrowser: 752e0208aa07c7aa63d1f7cde895a3e9519b2656
+  CapacitorCordova: 5bec5648cbd09a176ce34ce5e7b6cdabb2c8a327
+
+PODFILE CHECKSUM: ecf9242654cf538789f616383f05f34161ac65c8
+
+COCOAPODS: 1.16.2

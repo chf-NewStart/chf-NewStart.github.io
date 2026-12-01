@@ -1,0 +1,481 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 46;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		1EB24CC735313D5EAA205838 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B7F13716050FBCD1CA3A1302 /* Assets.xcassets */; };
+		398204985F42BA12D37F4358 /* PhloemBridgeViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C091ED3A13727C2048BC6A0A /* PhloemBridgeViewController.swift */; };
+		3F811E81F191E8453926B130 /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 4B9D3A01D5C67107F6A3844E /* Main.storyboard */; };
+		4547CEF42733908A38491489 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE5AB87452E719B9635B6C58 /* SceneDelegate.swift */; };
+		55B2829DAA0824FA337B95ED /* Pods_Phloem.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 44A3DFDBDED8F31FCDD3C402 /* Pods_Phloem.framework */; };
+		5CF2B5166DAB291DD81876EE /* PhloemWorkspaceExportPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3FF906D50954DB5FF407AA0 /* PhloemWorkspaceExportPlugin.swift */; };
+		6BF4BC386DA91623700019BA /* public in Resources */ = {isa = PBXBuildFile; fileRef = 8ECD3A9654C8D8B1C771D2B3 /* public */; };
+		742E722F82ED5642715E8383 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = BAC8ECA49A9DCCE27352B9A6 /* LaunchScreen.storyboard */; };
+		74B667CCC91EF016B47FD1BB /* PhloemSpeechPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BE6E89641209666329DF583 /* PhloemSpeechPlugin.swift */; };
+		76DF84E17543E473E832965E /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9BE1ACB8369E00B2D36E4B42 /* Foundation.framework */; };
+		7E407E079408434D59C5EDA1 /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 30E71A565E1AA2A274040120 /* capacitor.config.json */; };
+		A9C62247E8257BD8938A630E /* PhloemWorkspacePDF.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C317F47933D446AC2020C95 /* PhloemWorkspacePDF.swift */; };
+		B706ABCA2618CF22C049CFF7 /* PhloemAIPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16500FDE64321BC3359B98A0 /* PhloemAIPlugin.swift */; };
+		C93C00DEBD23DCD99858E9CE /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28299D8A8D019BD8F427C290 /* AppDelegate.swift */; };
+		E6C4E4BB89613A34AE24EBB4 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = FA2E2388A7C2BD216AD28742 /* PrivacyInfo.xcprivacy */; };
+		E9D14C03D7F617FB41CDA9BF /* PhloemCloudPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 480F65648BFA0D00B5EB9FC3 /* PhloemCloudPlugin.swift */; };
+		F7981B1CB5B6B912A9C0649A /* Pods-Phloem-acknowledgements.markdown in Resources */ = {isa = PBXBuildFile; fileRef = E2B02CAC64A197D6E5F8440E /* Pods-Phloem-acknowledgements.markdown */; };
+		F85548B3F827813A8B8F2465 /* PhloemGooglePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E1C3A17A2C27FAA238D9068 /* PhloemGooglePlugin.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		0CD8A63C7B796C5A3D7B47C1 /* Pods-Phloem.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Phloem.debug.xcconfig"; path = "Target Support Files/Pods-Phloem/Pods-Phloem.debug.xcconfig"; sourceTree = "<group>"; };
+		16500FDE64321BC3359B98A0 /* PhloemAIPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PhloemAIPlugin.swift; sourceTree = "<group>"; };
+		28299D8A8D019BD8F427C290 /* AppDelegate.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		30E71A565E1AA2A274040120 /* capacitor.config.json */ = {isa = PBXFileReference; includeInIndex = 1; name = capacitor.config.json; path = generated/capacitor.config.json; sourceTree = "<group>"; };
+		3C317F47933D446AC2020C95 /* PhloemWorkspacePDF.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PhloemWorkspacePDF.swift; sourceTree = "<group>"; };
+		3F81C8914F241BA2A6206BFF /* Phloem.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Phloem.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		405164A716835BA083D3A5B0 /* Pods-Phloem.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Phloem.release.xcconfig"; path = "Target Support Files/Pods-Phloem/Pods-Phloem.release.xcconfig"; sourceTree = "<group>"; };
+		44A3DFDBDED8F31FCDD3C402 /* Pods_Phloem.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_Phloem.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		480F65648BFA0D00B5EB9FC3 /* PhloemCloudPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PhloemCloudPlugin.swift; sourceTree = "<group>"; };
+		4B9D3A01D5C67107F6A3844E /* Main.storyboard */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = file.storyboard; name = Main.storyboard; path = Base.lproj/Main.storyboard; sourceTree = "<group>"; };
+		5E1C3A17A2C27FAA238D9068 /* PhloemGooglePlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PhloemGooglePlugin.swift; sourceTree = "<group>"; };
+		8BE6E89641209666329DF583 /* PhloemSpeechPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PhloemSpeechPlugin.swift; sourceTree = "<group>"; };
+		8ECD3A9654C8D8B1C771D2B3 /* public */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder; name = public; path = generated/public; sourceTree = "<group>"; };
+		90D82EDC6A756F224AB4C200 /* Phloem.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = Phloem.entitlements; sourceTree = "<group>"; };
+		97FC7895AFB752B212A3B99C /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		9BE1ACB8369E00B2D36E4B42 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
+		B7F13716050FBCD1CA3A1302 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		BAC8ECA49A9DCCE27352B9A6 /* LaunchScreen.storyboard */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
+		C091ED3A13727C2048BC6A0A /* PhloemBridgeViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PhloemBridgeViewController.swift; sourceTree = "<group>"; };
+		E2B02CAC64A197D6E5F8440E /* Pods-Phloem-acknowledgements.markdown */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text; name = "Pods-Phloem-acknowledgements.markdown"; path = "Pods/Target Support Files/Pods-Phloem/Pods-Phloem-acknowledgements.markdown"; sourceTree = "<group>"; };
+		E3FF906D50954DB5FF407AA0 /* PhloemWorkspaceExportPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PhloemWorkspaceExportPlugin.swift; sourceTree = "<group>"; };
+		FA2E2388A7C2BD216AD28742 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		FE5AB87452E719B9635B6C58 /* SceneDelegate.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		907202CC4DA256F10BD70E40 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				76DF84E17543E473E832965E /* Foundation.framework in Frameworks */,
+				55B2829DAA0824FA337B95ED /* Pods_Phloem.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		55BB2F0BA89CC17B1E1DE887 = {
+			isa = PBXGroup;
+			children = (
+				F568D3AEDB5004F7052F7456 /* Products */,
+				944C3E09A8B155C78D752CEB /* Frameworks */,
+				E8A9B20B71412ECFB1938D36 /* Shared Phloem sources */,
+				B7F13716050FBCD1CA3A1302 /* Assets.xcassets */,
+				8ECD3A9654C8D8B1C771D2B3 /* public */,
+				30E71A565E1AA2A274040120 /* capacitor.config.json */,
+				97FC7895AFB752B212A3B99C /* Info.plist */,
+				90D82EDC6A756F224AB4C200 /* Phloem.entitlements */,
+				CE8BD3C60BC50364884A4B57 /* Pods */,
+				E2B02CAC64A197D6E5F8440E /* Pods-Phloem-acknowledgements.markdown */,
+			);
+			sourceTree = "<group>";
+		};
+		944C3E09A8B155C78D752CEB /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				97D485D73BC9B6EA2D4FAD6D /* iOS */,
+				44A3DFDBDED8F31FCDD3C402 /* Pods_Phloem.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		97D485D73BC9B6EA2D4FAD6D /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				9BE1ACB8369E00B2D36E4B42 /* Foundation.framework */,
+			);
+			name = iOS;
+			sourceTree = "<group>";
+		};
+		CE8BD3C60BC50364884A4B57 /* Pods */ = {
+			isa = PBXGroup;
+			children = (
+				405164A716835BA083D3A5B0 /* Pods-Phloem.release.xcconfig */,
+				0CD8A63C7B796C5A3D7B47C1 /* Pods-Phloem.debug.xcconfig */,
+			);
+			name = Pods;
+			path = Pods;
+			sourceTree = "<group>";
+		};
+		E8A9B20B71412ECFB1938D36 /* Shared Phloem sources */ = {
+			isa = PBXGroup;
+			children = (
+				28299D8A8D019BD8F427C290 /* AppDelegate.swift */,
+				16500FDE64321BC3359B98A0 /* PhloemAIPlugin.swift */,
+				C091ED3A13727C2048BC6A0A /* PhloemBridgeViewController.swift */,
+				480F65648BFA0D00B5EB9FC3 /* PhloemCloudPlugin.swift */,
+				5E1C3A17A2C27FAA238D9068 /* PhloemGooglePlugin.swift */,
+				8BE6E89641209666329DF583 /* PhloemSpeechPlugin.swift */,
+				E3FF906D50954DB5FF407AA0 /* PhloemWorkspaceExportPlugin.swift */,
+				3C317F47933D446AC2020C95 /* PhloemWorkspacePDF.swift */,
+				FE5AB87452E719B9635B6C58 /* SceneDelegate.swift */,
+				4B9D3A01D5C67107F6A3844E /* Main.storyboard */,
+				BAC8ECA49A9DCCE27352B9A6 /* LaunchScreen.storyboard */,
+				FA2E2388A7C2BD216AD28742 /* PrivacyInfo.xcprivacy */,
+			);
+			name = "Shared Phloem sources";
+			path = ../ipad/ios/App/App;
+			sourceTree = "<group>";
+		};
+		F568D3AEDB5004F7052F7456 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				3F81C8914F241BA2A6206BFF /* Phloem.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		2BC7CA1CFA78AF5AE693C71A /* Phloem */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AFE7B4EDAF030AD4B8CEE705 /* Build configuration list for PBXNativeTarget "Phloem" */;
+			buildPhases = (
+				A5C8CB7F799076BE2E2468B0 /* [CP] Check Pods Manifest.lock */,
+				80D07EAD92FFE35650826EB3 /* Sources */,
+				907202CC4DA256F10BD70E40 /* Frameworks */,
+				BE9465ACF0B8E7FD2566AAD3 /* Resources */,
+				43DE311BDDA5B469B2129D51 /* [CP] Embed Pods Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Phloem;
+			productName = Phloem;
+			productReference = 3F81C8914F241BA2A6206BFF /* Phloem.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		AA4D0D6101E457BE55F8982D /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = F2B65B09C520364974D17EC2 /* Build configuration list for PBXProject "Phloem" */;
+			compatibilityVersion = "Xcode 3.2";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 55BB2F0BA89CC17B1E1DE887;
+			minimizedProjectReferenceProxies = 0;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = F568D3AEDB5004F7052F7456 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				2BC7CA1CFA78AF5AE693C71A /* Phloem */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		BE9465ACF0B8E7FD2566AAD3 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3F811E81F191E8453926B130 /* Main.storyboard in Resources */,
+				742E722F82ED5642715E8383 /* LaunchScreen.storyboard in Resources */,
+				E6C4E4BB89613A34AE24EBB4 /* PrivacyInfo.xcprivacy in Resources */,
+				1EB24CC735313D5EAA205838 /* Assets.xcassets in Resources */,
+				6BF4BC386DA91623700019BA /* public in Resources */,
+				7E407E079408434D59C5EDA1 /* capacitor.config.json in Resources */,
+				F7981B1CB5B6B912A9C0649A /* Pods-Phloem-acknowledgements.markdown in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		43DE311BDDA5B469B2129D51 /* [CP] Embed Pods Frameworks */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"${PODS_ROOT}/Target Support Files/Pods-Phloem/Pods-Phloem-frameworks.sh",
+				"${BUILT_PRODUCTS_DIR}/Capacitor/Capacitor.framework",
+				"${BUILT_PRODUCTS_DIR}/CapacitorBrowser/CapacitorBrowser.framework",
+				"${BUILT_PRODUCTS_DIR}/CapacitorCordova/Cordova.framework",
+			);
+			name = "[CP] Embed Pods Frameworks";
+			outputPaths = (
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/Capacitor.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/CapacitorBrowser.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/Cordova.framework",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-Phloem/Pods-Phloem-frameworks.sh\"\n";
+			showEnvVarsInLog = 0;
+		};
+		A5C8CB7F799076BE2E2468B0 /* [CP] Check Pods Manifest.lock */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"${PODS_PODFILE_DIR_PATH}/Podfile.lock",
+				"${PODS_ROOT}/Manifest.lock",
+			);
+			name = "[CP] Check Pods Manifest.lock";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/Pods-Phloem-checkManifestLockResult.txt",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
+			showEnvVarsInLog = 0;
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		80D07EAD92FFE35650826EB3 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C93C00DEBD23DCD99858E9CE /* AppDelegate.swift in Sources */,
+				B706ABCA2618CF22C049CFF7 /* PhloemAIPlugin.swift in Sources */,
+				398204985F42BA12D37F4358 /* PhloemBridgeViewController.swift in Sources */,
+				E9D14C03D7F617FB41CDA9BF /* PhloemCloudPlugin.swift in Sources */,
+				F85548B3F827813A8B8F2465 /* PhloemGooglePlugin.swift in Sources */,
+				74B667CCC91EF016B47FD1BB /* PhloemSpeechPlugin.swift in Sources */,
+				5CF2B5166DAB291DD81876EE /* PhloemWorkspaceExportPlugin.swift in Sources */,
+				A9C62247E8257BD8938A630E /* PhloemWorkspacePDF.swift in Sources */,
+				4547CEF42733908A38491489 /* SceneDelegate.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		01577089722181159217DB11 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		26E6765FFCA322DDC3EFA2B6 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		8B3F1C5B2D0877CA42B8735C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 0CD8A63C7B796C5A3D7B47C1 /* Pods-Phloem.debug.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = Phloem.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 62;
+				DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;
+				DEVELOPMENT_TEAM = DCC763A996;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PHLOEM_BUNDLE_ID = com.houfu72.phloem;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(PHLOEM_BUNDLE_ID)";
+				PRODUCT_MODULE_NAME = App;
+				PRODUCT_NAME = Phloem;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = YES;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 2;
+			};
+			name = Debug;
+		};
+		CE5F5FA1307E352AAE6F5137 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 405164A716835BA083D3A5B0 /* Pods-Phloem.release.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = Phloem.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 62;
+				DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;
+				DEVELOPMENT_TEAM = DCC763A996;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PHLOEM_BUNDLE_ID = com.houfu72.phloem;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(PHLOEM_BUNDLE_ID)";
+				PRODUCT_MODULE_NAME = App;
+				PRODUCT_NAME = Phloem;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = YES;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 2;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		AFE7B4EDAF030AD4B8CEE705 /* Build configuration list for PBXNativeTarget "Phloem" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CE5F5FA1307E352AAE6F5137 /* Release */,
+				8B3F1C5B2D0877CA42B8735C /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F2B65B09C520364974D17EC2 /* Build configuration list for PBXProject "Phloem" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				26E6765FFCA322DDC3EFA2B6 /* Debug */,
+				01577089722181159217DB11 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = AA4D0D6101E457BE55F8982D /* Project object */;
+}

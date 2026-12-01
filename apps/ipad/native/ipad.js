@@ -289,6 +289,11 @@
     try { mine = (await (await fetch('./bundle-manifest.json', { cache: 'no-store' })).json()).app; } catch (error) {}
     if (!mine || !mine.version) { if (versionLine) versionLine.textContent = ''; return; }
     var installed = 'Version ' + mine.version + (mine.build ? ' (' + mine.build + ')' : '');
+    if (mine.platform === 'macOS') {
+      // The shared App Store ID resolves to the iOS version, on a separate release train.
+      if (versionLine) versionLine.textContent = installed;
+      return;
+    }
     try { var data = await (await fetch('https://itunes.apple.com/lookup?id=6813510395', { cache: 'no-store' })).json(); store = data && data.results && data.results[0]; } catch (error) {}
     if (!versionLine) versionLine = document.createElement('p');
     if (!store || !store.version) { versionLine.textContent = installed + '. Could not check the App Store right now.'; return; }

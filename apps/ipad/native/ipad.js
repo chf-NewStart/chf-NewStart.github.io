@@ -201,8 +201,8 @@
   }
   var define = byId('selectionExplain');
   if (define) {
-    define.title = 'Look up the selected term online using Wikipedia and Wikimedia';
-    define.setAttribute('aria-label', 'Define selected term online');
+    define.title = 'Find a definition for the selected words';
+    define.setAttribute('aria-label', 'Look up term');
   }
 
   /* Capacitor Browser opens a separate Safari view, leaving the local app and

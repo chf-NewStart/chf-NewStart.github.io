@@ -118,7 +118,9 @@ async function chapter(page) {
 function highlights(ch) { return (ch.highlights || {})[1] || []; }
 function ink(ch) { return (ch.pdfInk || {})[1] || []; }
 function annotations(ch) {
-  return { highlights: ch.highlights, pdfInk: Object.fromEntries(Object.entries(ch.pdfInk || {}).map(([number, strokes]) => [number, strokes.map(({ updatedAt, ...stroke }) => stroke)])) };
+  const highlights = Object.fromEntries(Object.entries(ch.highlights || {}).map(([number, marks]) =>
+    [number, marks.map(({ restoredAt, ...mark }) => mark)]));
+  return { highlights, pdfInk: Object.fromEntries(Object.entries(ch.pdfInk || {}).map(([number, strokes]) => [number, strokes.map(({ updatedAt, ...stroke }) => stroke)])) };
 }
 async function wordPoint(page, word, end = false) {
   return page.evaluate(({ word, end }) => {

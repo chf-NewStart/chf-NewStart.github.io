@@ -30,8 +30,8 @@ function seed() {
     readerHighlights: [], highlights: {}, notes: {}, readerNotes: {}, pageNotes: {}, questions: [], aiThreads: [],
     // lookupV matches LOOKUP_V in reading.js: older cached entries are looked up again.
     termLookups: {
-      'beta gamma': { title: 'Beta gamma definition', extract: 'A cached definition fixture.', source: 'wikipedia', url: 'https://en.wikipedia.org/wiki/Beta', imageChecked: true, lookupV: 2 },
-      'alpha': { title: 'Alpha definition', extract: 'An exact selected term fixture.', source: 'wikipedia', url: 'https://en.wikipedia.org/wiki/Alpha', imageChecked: true, lookupV: 2 }
+      'beta gamma': { title: 'Beta gamma', extract: 'A cached definition fixture.', source: 'wikipedia', url: 'https://en.wikipedia.org/wiki/Beta', imageChecked: true, lookupV: 4, selectedTerm: 'beta gamma' },
+      'alpha': { title: 'Alpha', extract: 'An exact selected term fixture.', source: 'wikipedia', url: 'https://en.wikipedia.org/wiki/Alpha', imageChecked: true, lookupV: 4, selectedTerm: 'Alpha' }
     }, tags: [], at: Date.now()
   };
   localStorage.setItem('readingRoom.v1', JSON.stringify({ chapters: [paper], deleted: {}, merged: {}, savedAt: Date.now() }));
@@ -111,7 +111,7 @@ function pdfFixture() {
         check(label + ' ' + surface + ' previews explicitly selected passage', description === '“beta gamma”', description);
         check(label + ' ' + surface + ' Define has a 44px target', await page.locator('#highlightToolbar [data-marker-action="define"]').evaluate(button => button.getBoundingClientRect().height >= 44 && button.getBoundingClientRect().width >= 44));
         await page.locator('#highlightToolbar [data-marker-action="define"]').click();
-        await page.waitForFunction(() => document.getElementById('lookupTitle').textContent === 'Beta gamma definition');
+        await page.waitForFunction(() => document.getElementById('lookupTitle').textContent === 'Beta gamma');
         check(label + ' ' + surface + ' Define reuses cached explicit passage', (await page.locator('#lookupSelection').textContent()) === '“beta gamma”' && outbound.length === 0);
         await tap(page, '#lookupClose');
       }
@@ -123,7 +123,7 @@ function pdfFixture() {
       await palette(page); await selectAlpha(page);
       check(label + ' pending native selection takes precedence over last highlight', (await page.locator('#highlightToolbar [data-marker-action-context]').textContent()) === '“Alpha”');
       await page.locator('#highlightToolbar [data-marker-action="define"]').click();
-      await page.waitForFunction(() => document.getElementById('lookupTitle').textContent === 'Alpha definition');
+      await page.waitForFunction(() => document.getElementById('lookupTitle').textContent === 'Alpha');
       check(label + ' Define does not silently create highlight', (await chapter(page)).textHighlights.length === 1);
       await tap(page, '#lookupClose');
       /* Real clicks collapse the previous native Alpha range before choosing and

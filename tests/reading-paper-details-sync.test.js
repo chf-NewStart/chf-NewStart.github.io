@@ -25,6 +25,7 @@ function mergeHarness(localChapters) {
     queueDuplicateStorage() {}, deletePdf() {}, byId: () => ({ classList: { contains: () => true } }), showPage() {}
   });
   context.find = id => context.state.chapters.find(ch => ch.id === id);
+  vm.runInContext(section('  var typedNoteWriter;', '  function mergeTags('), context);
   vm.runInContext(section('  var STAMPED_FIELDS=', '  // Typing saves once'), context);
   vm.runInContext(section('  function mergeState(inc){', '  var syncDecryptBlocked'), context);
   return { context, at: value => { clock = value; } };
@@ -34,19 +35,20 @@ const paper = extra => Object.assign({ id: 'elife', kind: 'pdf', title: '1468395
 test('a rename on one device survives a later highlight on the other', () => {
   // The Mac renamed at 200; the iPad highlighted at 300 without seeing the rename.
   const mac = paper({ title: 'demoOct8', titleEditedByUser: true, fieldUpdatedAt: { title: 200 }, updatedAt: 200 });
-  const ipad = paper({ updatedAt: 300, highlights: ['new mark'] });
+  const highlights = { 1: [{ id:'example-mark', text:'new mark', at:300, color:'yellow', rects:[{x:.1, y:.2, w:.3, h:.02}] }] };
+  const ipad = paper({ updatedAt: 300, highlights });
   const onIpad = mergeHarness([ipad]);
   assert.equal(onIpad.context.mergeState({ chapters: [mac] }), true);
   const kept = onIpad.context.find('elife');
   assert.equal(kept.title, 'demoOct8', 'the older copy still contributes its newer title');
   assert.equal(kept.titleEditedByUser, true);
-  assert.deepEqual(kept.highlights, ['new mark'], 'the newer copy keeps its own work');
+  assert.deepEqual(JSON.parse(JSON.stringify(kept.highlights)), highlights, 'the newer copy keeps its own work');
 
   // The Mac pulls the iPad's newer copy back and must not lose its own rename.
   const onMac = mergeHarness([paper({ title: 'demoOct8', titleEditedByUser: true, fieldUpdatedAt: { title: 200 }, updatedAt: 200 })]);
   onMac.context.mergeState({ chapters: [ipad] });
   assert.equal(onMac.context.find('elife').title, 'demoOct8');
-  assert.deepEqual(onMac.context.find('elife').highlights, ['new mark']);
+  assert.deepEqual(JSON.parse(JSON.stringify(onMac.context.find('elife').highlights)), highlights);
 });
 
 test('the later of two renames wins, and category and tags merge the same way', () => {

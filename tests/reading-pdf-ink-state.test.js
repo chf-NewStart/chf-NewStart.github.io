@@ -47,6 +47,7 @@ function libraryHarness(chapters) {
     readerSection('  function normalize(ch,options){', '\n  var pendingDuplicateStorage'),
     readerSection('  function mergePdfInk(', '\n  function pdfInkStamp('),
     readerSection('  function mergeDuplicateRecord(', '\n  function canonicalPaper('),
+    readerSection('  var typedNoteWriter;', '  function mergeTags('),
     readerSection('  var STAMPED_FIELDS=', '\n  // Typing saves once'),
     readerSection('  function mergeState(inc){', '\n  var syncDecryptBlocked')
   ].join('\n'), ctx);
@@ -260,7 +261,9 @@ test('actual library merge preserves local ink when a newer chapter replaces met
 
 test('actual library merge accepts ink from older or equal chapters without replacing current notes', () => {
   for (const remoteStamp of [100, 200]) {
-    const ctx = libraryHarness([chapter(200, { 1: [stroke('local', 150)] }, {}, { title: 'Current title', pageNotes: { 1: 'Keep this note' } })]);
+    const ctx = libraryHarness([chapter(200, { 1: [stroke('local', 150)] }, {}, { title: 'Current title', pageNotes: { 1: 'Old note' } })]);
+    ctx.typedNoteWriter = 'local';
+    ctx.writeTypedNote(ctx.state.chapters[0], 'pageNotes', '1', 'Keep this note');
     const remote = chapter(remoteStamp, { 1: [stroke('remote', 160)] }, {}, { title: 'Older title', pageNotes: { 1: 'Old note' } });
     assert.equal(ctx.mergeState({ chapters: [remote] }), true);
     assert.equal(ctx.state.chapters[0].title, 'Current title');

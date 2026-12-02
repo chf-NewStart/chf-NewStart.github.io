@@ -85,7 +85,9 @@ function ink(ch, number = 1) { return (ch.pdfInk || {})[number] || []; }
 function highlights(ch, number = 1) { return (ch.highlights || {})[number] || []; }
 function inkIdentity(items) { return items.map(({ updatedAt, ...stroke }) => stroke); }
 function annotations(ch) {
-  return { highlights: ch.highlights, pdfInk: Object.fromEntries(Object.entries(ch.pdfInk || {}).map(([number, strokes]) => [number, inkIdentity(strokes)])) };
+  const highlights = Object.fromEntries(Object.entries(ch.highlights || {}).map(([number, marks]) =>
+    [number, marks.map(({ restoredAt, ...mark }) => mark)]));
+  return { highlights, pdfInk: Object.fromEntries(Object.entries(ch.pdfInk || {}).map(([number, strokes]) => [number, inkIdentity(strokes)])) };
 }
 async function click(page, selector) { await page.locator(selector).evaluate(element => element.click()); }
 async function writeMode(page, enabled = true) {
@@ -235,7 +237,11 @@ async function previewCounts(page) {
       check(mode + ' eraser clears all dimming after commit', same(await previewCounts(page), { ink: 0, highlights: 0 }));
       check(mode + ' eraser keeps its chosen mode without unexpectedly entering Write', (await page.locator('#pdfWriteBtn').getAttribute('aria-pressed') === 'true') === (mode === 'write'));
       await undo(page);
-      check(mode + ' single Undo restores highlight IDs, notes, full records and original stacking order', same((await chapter(page)).highlights, before.highlights));
+      const restored = await chapter(page);
+      check(mode + ' single Undo restores highlight IDs, notes, content and original stacking order', same(annotations(restored).highlights, annotations(before).highlights));
+      check(mode + ' restored highlights carry a newer sync clock than their erasures', highlights(restored)
+        .filter(mark => !highlights(erased).some(other => other.id === mark.id))
+        .every(mark => erased.highlightDeleted[mark.id] > 0 && mark.restoredAt > erased.highlightDeleted[mark.id]));
       check(mode + ' same Undo restores ink IDs, ordered points, pressure and page ordering', same(annotations(await chapter(page)), annotations(before)));
       check(mode + ' mixed erase occupies exactly one Undo entry', await page.locator('#pdfInkUndo').isDisabled());
       await redo(page);
@@ -285,8 +291,9 @@ async function previewCounts(page) {
       await stroke(page, await wordPoint(page, 'Iota'), await wordPoint(page, 'kappa', true), { steps: 1 });
       check(mode + ' eraser supports highlight-only contact without touching ink', highlights(await chapter(page)).length === 2 && same((await chapter(page)).pdfInk, before.pdfInk));
       await undo(page);
+      const marksBeforeInkErase = (await chapter(page)).highlights;
       await stroke(page, await point(page, .2, .35), await point(page, .4, .35), { steps: 1 });
-      check(mode + ' eraser supports ink-only contact on a text page', ink(await chapter(page)).length === 2 && same((await chapter(page)).highlights, before.highlights));
+      check(mode + ' eraser supports ink-only contact on a text page', ink(await chapter(page)).length === 2 && same((await chapter(page)).highlights, marksBeforeInkErase));
       await undo(page);
       await positionPage(page, 2);
       await page.waitForFunction(() => document.querySelector('.pdf-page[data-page="2"] canvas')?.width > 0);
@@ -299,7 +306,7 @@ async function previewCounts(page) {
       check(mode + ' empty blank-page sweep creates neither highlight buckets nor history', JSON.stringify((await chapter(page)).highlights) === JSON.stringify(blankBefore.highlights)
         && JSON.stringify((await chapter(page)).pdfInk) === JSON.stringify(blankBefore.pdfInk) && await page.locator('#pdfInkUndo').isDisabled());
       await stroke(page, await point(page, .17, .25, 2), await point(page, .43, .25, 2), { steps: 1 });
-      check(mode + ' eraser works on blank/scanned-style pages without a text-layer target', ink(await chapter(page), 2).length === 0 && same(annotations(await chapter(page)).highlights, before.highlights)
+      check(mode + ' eraser works on blank/scanned-style pages without a text-layer target', ink(await chapter(page), 2).length === 0 && same(annotations(await chapter(page)).highlights, annotations(before).highlights)
         && same(inkIdentity(ink(await chapter(page))), inkIdentity(ink(before))));
       await undo(page);
       check(mode + ' Undo restores the blank-page stroke without changing other pages', same(annotations(await chapter(page)), annotations(before)));

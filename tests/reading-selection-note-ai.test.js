@@ -140,11 +140,10 @@ async function toggleGuide(page) {
   });
   await page.waitForFunction(() => !document.getElementById('selectionCard').classList.contains('hidden'));
 
-  check('selection card has no Ask AI shortcut', await page.locator('#selectionAsk').count() === 0);
-  check('selection card offers two primary actions', await page.locator('#selectionCard .selection-action:visible').count() === 2);
+  check('Ask AI opens directly from a text selection', await page.locator('#selectionAskAi').isVisible());
   check('selection card stays compact', await page.locator('#selectionCard').evaluate(element => element.getBoundingClientRect().width <= 362));
   check('selected text still offers Define', await page.locator('#selectionExplain').isVisible());
-  check('AI thread is hidden before a note exists', !(await page.locator('#selectionNoteAi').isVisible()));
+  check('the note-specific thread button belongs to a saved note', !(await page.locator('#selectionNoteAi').isVisible()));
 
   await page.click('#selectionExplain');
   await page.waitForFunction(() => !document.getElementById('lookupCard').classList.contains('hidden'));
@@ -224,7 +223,29 @@ async function toggleGuide(page) {
   check('the reopened thread still holds its earlier turns', await page.locator('#selectionAiThread .ai-turn').count() === 2);
   check('reopening starts no extra thread', await page.locator('#aiThreadPicker option').count() === 3);
 
-  check('note-first flow has no page errors', errors.length === 0, errors.join('; '));
+  await page.click('#selectionClose');
+  await page.evaluate(() => {
+    const text = document.querySelectorAll('#textDocument .original')[1].firstChild;
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);
+    document.dispatchEvent(new Event('selectionchange'));
+  });
+  const paperState = () => page.evaluate(() => JSON.parse(localStorage.getItem('readingRoom.v1')).chapters[0]);
+  const before = await paperState();
+  await page.locator('#selectionAskAi').click();
+  await page.locator('#selectionAiQuestion').waitFor({ state: 'visible' });
+  check('opening passage chat waits for a question', await page.evaluate(() => window.__aiPrompts.length === 2));
+  check('opening passage chat leaves the thread list untouched', (await paperState()).aiThreads.length === before.aiThreads.length);
+  await page.fill('#selectionAiQuestion', 'What makes this paragraph realistic?');
+  await page.click('#selectionAiSend');
+  await page.waitForFunction(() => window.__aiPrompts.length === 3 && document.querySelector('#selectionAiThread .ai-turn.rich'));
+  check('the question and selected passage reach the AI', await page.evaluate(() => window.__aiPrompts[2].includes('What makes this paragraph realistic?') && window.__aiPrompts[2].includes('A second paragraph keeps the paper realistic.')));
+  const after = await paperState();
+  check('passage chat saves a thread', after.aiThreads.length === before.aiThreads.length + 1);
+  check('passage chat leaves highlights and notes untouched', ['textHighlights', 'readerHighlights', 'highlights', 'notes', 'readerNotes', 'pageNotes'].every(field => JSON.stringify(after[field]) === JSON.stringify(before[field])));
+  check('selection and saved-note chats have no page errors', errors.length === 0, errors.join('; '));
   await browser.close();
   server.close();
   process.exit(failures ? 1 : 0);

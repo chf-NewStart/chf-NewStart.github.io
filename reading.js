@@ -413,6 +413,7 @@
     if(!ch.aiThreads.length&&ch.questions.length)ch.aiThreads=ch.questions.slice(0,12).map(function(q){return {id:'legacy-'+(q.id||uid('q')),contextLabel:q.contextLabel||'Earlier question',contextText:q.excerpt||'',messages:[{role:'user',content:q.question||'',at:q.at||now()},{role:'assistant',content:q.answer||'',at:q.at||now()}],createdAt:q.at||now(),updatedAt:q.at||now()};});
     ch.aiThreads=ch.aiThreads.filter(function(t){return t&&t.id&&Array.isArray(t.messages);}).slice(0,12);if(ch.activeAiThreadId&&!ch.aiThreads.some(function(t){return t.id===ch.activeAiThreadId;}))ch.activeAiThreadId='';if(!ch.activeAiThreadId&&ch.aiThreads[0])ch.activeAiThreadId=ch.aiThreads[0].id;
     ch.readerHighlights = Array.isArray(ch.readerHighlights)?ch.readerHighlights:[]; ch.readerNotes = ch.readerNotes&&typeof ch.readerNotes==='object'&&!Array.isArray(ch.readerNotes)?ch.readerNotes:{}; ch.termLookups = ch.termLookups&&typeof ch.termLookups==='object'&&!Array.isArray(ch.termLookups)?ch.termLookups:{}; ch.reviews = ch.reviews&&typeof ch.reviews==='object'&&!Array.isArray(ch.reviews)?ch.reviews:{};
+    ensurePassageHighlightIds(ch);
     ch.reviewComments=Array.isArray(ch.reviewComments)?ch.reviewComments.filter(function(comment){return comment&&typeof comment==='object';}):[];
     ch.reviewReports=Array.isArray(ch.reviewReports)?ch.reviewReports.filter(function(report){return report&&typeof report==='object';}):[];ch.reviewUpdatedAt=+ch.reviewUpdatedAt||0;ch.reviewClearedAt=+ch.reviewClearedAt||0;var legacyReviewReports={},reviewReportsById={};ch.reviewReports.forEach(function(report){reviewReportsById[String(report.id||'')]=report;if(!report.extractorVersion||report.extractorVersion<3)legacyReviewReports[report.id]=1;});
     ch.reviewComments.forEach(function(comment){comment.text=trimReviewRecommendationTail(comment.text);comment.sourceGroup=String(comment.sourceGroup||'');comment.sourceNumber=String(comment.sourceNumber||'');comment.replies=Array.isArray(comment.replies)?comment.replies:[];comment.anchors=Array.isArray(comment.anchors)?comment.anchors:(comment.anchored&&comment.para!==null&&comment.para!==undefined?[{para:comment.para,start:comment.start,end:comment.end,quote:comment.quote||'',method:comment.anchorMethod||'ai'}]:[]);comment.anchors=comment.anchors.map(function(anchor){return{para:+anchor.para,start:+anchor.start||0,end:+anchor.end||0,quote:String(anchor.quote||''),method:String(anchor.method||comment.anchorMethod||'ai'),manual:!!anchor.manual};}).filter(function(anchor){return Number.isInteger(anchor.para)&&anchor.para>=0&&anchor.end>anchor.start;});comment.response=String(comment.response||'');if(reviewResponseWasImported(comment,reviewReportsById[String(comment.sourceId||'')])){comment.response='';comment.importedResponseRemoved=true;}comment.responseWrittenByUser=!!comment.response&&(!!comment.responseWrittenByUser||!comment.importedResponseRemoved);comment.locationHint=String(comment.locationHint||'');comment.level=normalizeReviewLevel(comment.level,comment);comment.topic=normalizeReviewTopic(comment.topic);comment.page=+comment.page||null;comment.manualReviewLink=!!comment.manualReviewLink;comment.manualLocationRejected=!!comment.manualLocationRejected;comment.pdfAnchors=Array.isArray(comment.pdfAnchors)?comment.pdfAnchors.map(function(anchor){return{page:+anchor.page||null,quote:String(anchor.quote||''),confidence:Math.max(0,Math.min(1,+anchor.confidence||0)),method:String(anchor.method||'ai-pdf-page'),manual:!!anchor.manual||String(anchor.method||'').indexOf('manual-')===0};}).filter(function(anchor){return anchor.page;}):[];if(!comment.pdfAnchors.length&&comment.page)comment.pdfAnchors=[{page:comment.page,quote:String(comment.quote||''),confidence:Math.max(0,Math.min(1,+comment.matchConfidence||0)),method:String(comment.anchorMethod||'ai-pdf-page'),manual:comment.manualReviewLink}];comment.legacyImport=!!legacyReviewReports[comment.sourceId];if(comment.legacyImport&&!comment.manualReviewLink){comment.anchored=false;comment.page=null;comment.quote='';comment.pdfAnchors=[];}comment.resolved=!!comment.resolved;});
@@ -502,7 +503,9 @@
     return {clock:clock,values:values};
   }
   function noteRevision(ch,scope,key){
-    var text=String(ch[scope]?.[key]||''),stored=ch.noteRevisions?.[scope+':'+key];
+    return readNoteRevision(String(ch[scope]?.[key]||''),ch.noteRevisions?.[scope+':'+key]);
+  }
+  function readNoteRevision(text,stored){
     var clock=Object.create(null),values=Object.create(null);
     if(stored&&stored.clock&&typeof stored.clock==='object'){
       Object.keys(stored.clock).forEach(function(id){var n=stored.clock[id];if(Number.isSafeInteger(n)&&n>0)clock[id]=n;});
@@ -533,14 +536,17 @@
     });
     return {clock:clock,values:values};
   }
-  function saveNoteRevision(ch,scope,key,revision){
-    var id=scope+':'+key,heads=Object.keys(revision.values).sort(),record={clock:revision.clock};
+  function compactNoteRevision(revision){
+    var heads=Object.keys(revision.values).sort(),record={clock:revision.clock};
     if(heads.length===1){record.head=heads[0];record.fingerprint=legacyNoteActor(revision.values[heads[0]]);}
     if(heads.length>1)record.alternatives=revision.values;
+    return record;
+  }
+  function saveNoteRevision(ch,scope,key,revision){
     if(!ch.noteRevisions)ch.noteRevisions={};
-    ch.noteRevisions[id]=record;
+    ch.noteRevisions[scope+':'+key]=compactNoteRevision(revision);
     if(!ch[scope])ch[scope]={};
-    if(heads.length)ch[scope][key]=typedNoteText(revision.values);
+    if(Object.keys(revision.values).length)ch[scope][key]=typedNoteText(revision.values);
     else delete ch[scope][key];
   }
   function writeTypedNote(ch,scope,key,text){
@@ -566,7 +572,123 @@
     });
     return changed;
   }
-  function mergeHighlightMap(first,second){var out=Object.assign({},first||{});Object.keys(second||{}).forEach(function(k){out[k]=mergeItemArrays(out[k],second[k]);});return out;}
+  function mergeHighlightMap(left,right,deleted){
+    var pages=Object.create(null);
+    new Set(Object.keys(left||{}).concat(Object.keys(right||{}))).forEach(function(page){
+      pages[page]=mergeHighlightList('pdf',page,left?.[page],right?.[page],deleted);
+    });
+    return pages;
+  }
+  // PDF page coordinates distinguish repeated phrases on the same page. Reader
+  // and text selections have character offsets within a paragraph instead.
+  function passageHighlightId(kind,page,item){
+    var anchor=[kind,String(item.text||'').replace(/\s+/g,' ').trim()];
+    if(kind==='pdf'){
+      if(Number.isInteger(item.sourceStart)&&item.sourceEnd>item.sourceStart){
+        anchor=[kind,String(page),item.sourceStart,item.sourceEnd];
+      }else if(item.rects?.length)anchor.push(String(page),item.rects.map(function(r){
+        return [r.x,r.y,r.w,r.h].map(function(value){return Math.round(value*100000);});
+      }));
+      else anchor.push(String(page),item.start,item.end);
+    }else anchor.push(item.para,item.start,item.end);
+    return 'h-'+legacyNoteActor(JSON.stringify(anchor));
+  }
+  function ensurePassageHighlightIds(ch){
+    function assign(kind,page,list){
+      if(Array.isArray(list))list.forEach(function(item){if(item&&!item.id)item.id=passageHighlightId(kind,page,item);});
+    }
+    Object.keys(ch.highlights||{}).forEach(function(page){assign('pdf',page,ch.highlights[page]);});
+    assign('text',null,ch.textHighlights);
+    assign('reader',null,ch.readerHighlights);
+  }
+  function setPassageHighlightNote(item,text){
+    text=text.trim()?text:'';
+    if((item.note||'')===text)return;
+    var revision=editNoteRevision(readNoteRevision(item.note||'',item.noteRevision),text,noteClockActor());
+    item.noteRevision=compactNoteRevision(revision);
+    if(text)item.note=text;
+    else delete item.note;
+  }
+  function setPassageHighlightColor(item,color){
+    item.color=color;
+    item.colorAt=Math.max(now(),(item.colorAt||item.at||0)+1);
+  }
+  function setPassageHighlightPresence(ch,item,present){
+    var deleted=ch.highlightDeleted?.[item.id]||0;
+    if(present&&!deleted)return;
+    var stamp=Math.max(now(),Math.max(deleted,item.restoredAt||0,item.at||0)+1);
+    if(present)item.restoredAt=stamp;
+    else{
+      if(!ch.highlightDeleted)ch.highlightDeleted={};
+      ch.highlightDeleted[item.id]=stamp;
+    }
+  }
+  function highlightContentKey(value){
+    return JSON.stringify(value,function(key,entry){
+      if(!entry||typeof entry!=='object'||Array.isArray(entry))return entry;
+      var ordered=Object.create(null);
+      Object.keys(entry).sort().forEach(function(field){ordered[field]=entry[field];});
+      return ordered;
+    });
+  }
+  function joinPassageHighlight(left,right){
+    var leftKey=highlightContentKey(left),rightKey=highlightContentKey(right);
+    if(leftKey===rightKey)return left;
+    // Re-extraction can move a Reader anchor. Recoloring and annotating it
+    // independently must not overwrite that move or each other's edits.
+    var a=left.anchorAt||0,b=right.anchorAt||0;
+    function anchorKey(item){return highlightContentKey([item.para,item.start,item.end,item.rects,item.text]);}
+    var leftAnchor=anchorKey(left),rightAnchor=anchorKey(right);
+    var anchor=a>b||(a===b&&(leftAnchor>rightAnchor||(leftAnchor===rightAnchor&&leftKey>rightKey)))?left:right;
+    var mark=Object.assign({},anchor===left?right:left,anchor);
+    a=left.colorAt||left.at||0;b=right.colorAt||right.at||0;
+    var color=a>b||(a===b&&String(left.color||'')>String(right.color||''))?left:right;
+    if(color.color)mark.color=color.color;
+    if(left.colorAt||right.colorAt||left.at!==right.at)mark.colorAt=Math.max(a,b);
+    if(left.at&&right.at)mark.at=Math.min(left.at,right.at);
+    if(left.restoredAt||right.restoredAt)mark.restoredAt=Math.max(left.restoredAt||0,right.restoredAt||0);
+    if(left.noteRevision||right.noteRevision||left.note!==right.note){
+      var revision=combineNoteRevisions(readNoteRevision(left.note||'',left.noteRevision),readNoteRevision(right.note||'',right.noteRevision));
+      mark.noteRevision=compactNoteRevision(revision);
+      var note=typedNoteText(revision.values);
+      if(note)mark.note=note;
+      else delete mark.note;
+    }
+    return mark;
+  }
+  function mergeHighlightList(kind,page,left,right,deleted){
+    var marks=new Map();
+    (Array.isArray(left)?left:[]).concat(Array.isArray(right)?right:[]).forEach(function(mark){
+      if(!mark||typeof mark!=='object')return;
+      if(!mark.id)mark=Object.assign({},mark,{id:passageHighlightId(kind,page,mark)});
+      if(deleted[mark.id]&&deleted[mark.id]>=(mark.restoredAt||mark.at||0))return;
+      var old=marks.get(mark.id);
+      marks.set(mark.id,old?joinPassageHighlight(old,mark):mark);
+    });
+    return Array.from(marks.values()).sort(function(a,b){
+      return (a.at||0)-(b.at||0)||(a.id<b.id?-1:a.id>b.id?1:0);
+    });
+  }
+  function mergePassageHighlights(left,right,result){
+    var localChanged=false,remoteChanged=false;
+    var deleted=Object.create(null);
+    [left.highlightDeleted,right.highlightDeleted].forEach(function(table){
+      Object.entries(table||{}).forEach(function(pair){
+        var stamp=Number(pair[1]);if(Number.isFinite(stamp)&&stamp>0)deleted[pair[0]]=Math.max(deleted[pair[0]]||0,stamp);
+      });
+    });
+    function assign(key,value,empty){
+      var merged=highlightContentKey(value);
+      if(highlightContentKey(left[key]||empty)!==merged){left[key]=value;localChanged=true;}
+      if(highlightContentKey(right[key]||empty)!==merged){right[key]=value;remoteChanged=true;}
+    }
+    assign('highlightDeleted',deleted,{});
+    assign('highlights',mergeHighlightMap(left.highlights,right.highlights,deleted),{});
+    assign('textHighlights',mergeHighlightList('text',null,left.textHighlights,right.textHighlights,deleted),[]);
+    assign('readerHighlights',mergeHighlightList('reader',null,left.readerHighlights,right.readerHighlights,deleted),[]);
+    if(result)result.remoteChanged=remoteChanged;
+    return localChanged;
+  }
   function mergeTags(first,second){var out=[],seen={};(first||[]).concat(second||[]).forEach(function(tag){var key=String(tag||'').trim().toLowerCase();if(key&&!seen[key]){seen[key]=true;out.push(String(tag).trim());}});return out;}
   function mergeReviews(first,second){var out=Object.assign({},first||{});Object.keys(second||{}).forEach(function(k){var incoming=second[k],current=out[k];if(!current||(incoming.last||0)>(current.last||0)||((incoming.last||0)===(current.last||0)&&(incoming.streak||0)>(current.streak||0)))out[k]=incoming;});return out;}
   function mergeLookups(first,second){var out=Object.assign({},first||{});Object.keys(second||{}).forEach(function(k){if(!out[k]||(second[k].cachedAt||0)>(out[k].cachedAt||0))out[k]=second[k];});return out;}
@@ -583,11 +705,12 @@
     if(typeof mergeReadingWorkspace==='function')mergeReadingWorkspace(keep,keep,extra);
     if(typeof mergePdfFolds==='function')mergePdfFolds(keep,keep,extra,validationNow);
     mergeTypedNotes(keep,extra);
+    mergePassageHighlights(keep,extra);
     Object.keys(extra).forEach(function(k){if(k!=='id'&&(keep[k]===undefined||keep[k]===null||keep[k]===''))keep[k]=extra[k];});
     if(titleQuality(extra)>titleQuality(keep))keep.title=extra.title;
     if(String(extra.authors||'').length>String(keep.authors||'').length)keep.authors=extra.authors;
     keep.tags=mergeTags(keep.tags,extra.tags);
-    keep.questions=mergeItemArrays(keep.questions,extra.questions);keep.aiThreads=mergeItemArrays(keep.aiThreads,extra.aiThreads).sort(function(a,b){return (+b.updatedAt||0)-(+a.updatedAt||0);}).slice(0,12);keep.textHighlights=mergeItemArrays(keep.textHighlights,extra.textHighlights);keep.readerHighlights=mergeItemArrays(keep.readerHighlights,extra.readerHighlights);keep.highlights=mergeHighlightMap(keep.highlights,extra.highlights);
+    keep.questions=mergeItemArrays(keep.questions,extra.questions);keep.aiThreads=mergeItemArrays(keep.aiThreads,extra.aiThreads).sort(function(a,b){return (+b.updatedAt||0)-(+a.updatedAt||0);}).slice(0,12);
     keep.reviews=mergeReviews(keep.reviews,extra.reviews);keep.termLookups=mergeLookups(keep.termLookups,extra.termLookups);
     var cursor=newerPdfPosition(keep.pdfPosition,extra.pdfPosition);if(cursor){keep.pdfPosition=cursor;keep.readPage=cursor.page;if(Number.isFinite(cursor.zoom)){keep.zoom=cursor.zoom;keep.zoomPreferenceV=PDF_ZOOM_PREFERENCE_VERSION;}}else keep.readPage=Math.max(+keep.readPage||1,+extra.readPage||1);
     keep.readThroughPage=Math.max(+keep.readThroughPage||0,+extra.readThroughPage||0)||keep.readThroughPage;keep.pageCount=Math.max(+keep.pageCount||0,+extra.pageCount||0)||keep.pageCount;keep.fileSize=Math.max(+keep.fileSize||0,+extra.fileSize||0)||keep.fileSize;keep.lastOpenedAt=Math.max(+keep.lastOpenedAt||0,+extra.lastOpenedAt||0);
@@ -898,7 +1021,7 @@
      they quote, so an older conversation is offered as one to reopen rather than as a new one. */
   function noteThreadFor(ch,noteRef,passage){
     var threads=ch&&ch.aiThreads||[],quoted=passage?'“'+passage+'”':'';
-    return (noteRef&&threads.find(function(thread){return thread.noteRef===noteRef;}))||(quoted&&threads.find(function(thread){return !thread.noteRef&&String(thread.contextText||'').indexOf(quoted)>=0;}))||null;
+    return (noteRef&&threads.find(function(thread){return thread.noteRef===noteRef;}))||(quoted&&threads.find(function(thread){return !thread.noteRef&&!thread.passageOnly&&String(thread.contextText||'').indexOf(quoted)>=0;}))||null;
   }
   function refreshSelectionNoteThread(){
     var target=selectionNoteTarget,item=target&&target.item,note=String(item&&item.note||'').trim(),card=byId('selectionCard'),button=byId('selectionNoteAi');
@@ -920,14 +1043,31 @@
     byId('selectionSecondary').classList.remove('hidden');
     byId('selectionAddNote').textContent='Add note';syncReviewLinkSelectionAction(selection);setSelectionAction('');byId('selectionCard').classList.remove('hidden');placeSelectionCard(rect);
   }
-  function openSelectionInAi(){
-    var selection=pendingSelection||lastAskSelection,ownNote=String(selectionNoteTarget&&selectionNoteTarget.item&&selectionNoteTarget.item.note||'').trim(),note=notesForSelection(selection);
-    if(!selection||!selection.text||!ownNote||!useSelectionForAi(selection,note,true))return;clearPendingSelection(true);
-    var ch=find(currentId),noteRef=selectionNoteRef(),match=noteThreadFor(ch,noteRef,selection.text||'');
-    if(match){if(noteRef&&!match.noteRef)match.noteRef=noteRef;ch.activeAiThreadId=match.id;aiThreadDraft=false;persist(false);}else aiThreadDraft=true;renderQa();
-    var card=byId('selectionCard');card.classList.remove('note-open');card.classList.add('ai-open');byId('selectionCreateHighlight').classList.add('hidden');byId('selectionAiBox').classList.remove('hidden');byId('selectionContext').classList.add('hidden');byId('selectionAiNoteText').textContent=ownNote;byId('selectionAiQuestion').value='';growSelectionAiQuestion();byId('selectionAiStatus').textContent=match?'Thread reopened.':'Asking your note…';renderSelectionAiThread();placeSelectionCard();
-    requestAnimationFrame(function(){byId('selectionAiQuestion').focus({preventScroll:true});});
-    if(!match)askSelectionNote();
+  var selectionAiFromNote=false,selectionAiPassage=null,selectionAiSession=0;
+  function openSelectionInAi(fromNote){
+    var target=selectionNoteTarget,selection=pendingSelection||target&&target.selection||lastAskSelection;
+    var note=fromNote&&target?String(target.item.note||'').trim():'';
+    if(!selection||!selection.text||(fromNote&&!note))return;
+    if(!useSelectionForAi(selection,fromNote?notesForSelection(selection):'',true))return;
+    hideLookup();clearPendingSelection(true);
+    selectionAiFromNote=fromNote;selectionAiPassage=selection;selectionAiSession++;
+    byId('selectionAiSend').disabled=false;byId('selectionAiNew').disabled=false;setTaskProgress('selectionAiProgress',false);
+    var ch=find(currentId),ref=fromNote?selectionNoteRef():'',match=fromNote?noteThreadFor(ch,ref,selection.text):null;
+    if(match){
+      if(ref&&!match.noteRef)match.noteRef=ref;
+      ch.activeAiThreadId=match.id;aiThreadDraft=false;persist(false);
+    }
+    renderQa();
+    var card=byId('selectionCard');card.classList.remove('note-open');card.classList.add('ai-open');
+    byId('selectionCreateHighlight').classList.add('hidden');byId('selectionAiBox').classList.remove('hidden');byId('selectionContext').classList.add('hidden');
+    byId('selectionEyebrow').textContent=fromNote?'Note on highlight':'Selected passage';
+    byId('selectionAiBack').textContent=fromNote?'← Note':target?'← Highlight':'← Selection';
+    byId('selectionAiNoteText').textContent=note;byId('selectionAiNoteText').parentElement.classList.toggle('hidden',!note);
+    byId('selectionAiQuestion').value='';growSelectionAiQuestion();
+    byId('selectionAiStatus').textContent=match?'Thread reopened.':'';
+    renderSelectionAiThread();placeSelectionCard();
+    byId('selectionAiQuestion').focus({preventScroll:true});
+    if(fromNote&&!match)askSelectionNote();
   }
 
   /* A selection stays on the paper while this small, source-labelled reference card
@@ -949,7 +1089,7 @@
   }
   function prepareLookup(term,rect){
     var card=byId('lookupCard');byId('lookupSelection').textContent='“'+term+'”';byId('lookupTitle').textContent='Looking up…';
-    var definition=byId('lookupDefinition');definition.textContent='Finding a useful explanation and image.';definition.classList.add('loading');
+    var definition=byId('lookupDefinition');definition.textContent='Checking reference entries for the selected words.';definition.classList.add('loading');
     byId('lookupPhotoLink').classList.add('hidden');byId('lookupArticle').classList.add('hidden');byId('lookupImageSource').classList.add('hidden');byId('lookupSource').classList.add('hidden');byId('lookupAiSetup').classList.add('hidden');byId('lookupRetry').classList.add('hidden');resetResearchCard();
     hideHighlightCard();card.classList.remove('hidden');placeLookupCard(rect);
   }
@@ -963,9 +1103,9 @@
     return (stop>260?cut.slice(0,stop+1):cut.trimEnd())+'…';
   }
   function renderLookup(term,result){
-    byId('lookupTitle').textContent=result.title||term;var definition=byId('lookupDefinition'),meaning=result.expansion?'In this paper, '+result.expansion.abbr+' means '+result.expansion.full+'. ':'';definition.textContent=meaning+(conciseExtract(result.extract)||'No concise explanation was available for this entry.');definition.classList.remove('loading');
+    byId('lookupTitle').textContent=result.expansion?term:result.title||term;var definition=byId('lookupDefinition'),meaning=result.expansion?'In this paper, '+result.expansion.abbr+' means '+result.expansion.full+'. ':'';definition.textContent=meaning+(conciseExtract(result.extract)||(meaning?'':'No definition was available for this entry.'));definition.classList.remove('loading');
     byId('lookupRetry').classList.toggle('hidden',result.source==='ai');
-    var source=byId('lookupSource'),isAi=result.source==='ai';source.textContent=isAi?(result.provider||'AI')+' explanation · verify':result.source==='wiktionary'?'Wiktionary':'Wikipedia';source.classList.toggle('ai',isAi);source.classList.remove('hidden');byId('lookupAiSetup').classList.add('hidden');
+    var source=byId('lookupSource'),isAi=result.source==='ai';source.textContent=isAi?(result.provider||'AI')+' explanation · verify':result.source==='wiktionary'?'Wiktionary':result.source==='paper'?'This paper':'Wikipedia';source.classList.toggle('ai',isAi);source.classList.remove('hidden');byId('lookupAiSetup').classList.add('hidden');
     var article=byId('lookupArticle');article.href=result.url||'#';article.classList.toggle('hidden',!result.url);
     var photoLink=byId('lookupPhotoLink'),photo=byId('lookupPhoto'),imageSource=byId('lookupImageSource');
     if(result.image){photo.src=result.image;photo.alt='Image for '+(result.title||term);photoLink.href=result.imagePage||result.url||result.image;photoLink.classList.remove('hidden');imageSource.href=result.imagePage||result.url||result.image;imageSource.classList.remove('hidden');}
@@ -976,19 +1116,10 @@
     var response=await fetch(base+'?'+new URLSearchParams(params).toString(),{headers:{Accept:'application/json'}});
     if(!response.ok)throw new Error('Lookup failed');return response.json();
   }
-  /* Words of one or two letters were dropped as noise, which also dropped the
-     abbreviation that carries the meaning: "Solution EC" was matched as "solution"
-     and answered with "Ammonia solution". A short word now counts when it is written
-     as an abbreviation or symbol (EC, pH, K, N2); short lowercase words still don't. */
-  function lookupTokens(term){
-    return String(term||'').split(/[^\p{L}\p{N}]+/u).filter(function(word){
-      if(word.length>2)return true;if(!word||/^[AI]$/.test(word))return false;
-      return /\p{N}/u.test(word)||word===word.toLocaleUpperCase()&&word!==word.toLocaleLowerCase()||/^.\p{Lu}/u.test(word);
-    }).map(function(word){return word.toLocaleLowerCase();});
+  function lookupTitleKey(term){
+    return String(term||'').normalize('NFC').replace(/_/g,' ').replace(/[‘’]/g,"'").replace(/[‐‑]/g,'-').replace(/\s+/g,' ').trim().toLowerCase();
   }
-  /* Papers spell an abbreviation out once ("electrical conductivity (EC)") and use
-     the short form in tables. Define looks up what the authors meant. */
-  var LOOKUP_V=3;
+  var LOOKUP_V=4;
   function paperAbbreviation(ch,abbr){
     var text=ch?(ch.kind==='pdf'?(ch.pageTexts||[]).join(' '):String(ch.readerText||ch.fr||'')):'';if(!text)return '';
     var letters=abbr.toLocaleLowerCase(),small=/^(?:of|and|the|in|for|to|on|by|a|an)$/i,pattern=new RegExp('((?:[\\p{L}][\\p{L}-]*\\s+){1,'+(abbr.length+3)+'})\\(\\s*'+abbr.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*\\)','gu'),match;
@@ -1007,16 +1138,10 @@
     for(var i=0;i<abbrs.length;i++){if(!/[A-Z].*[A-Z]|^[A-Z]{2}/.test(abbrs[i]))continue;var full=paperAbbreviation(ch,abbrs[i]);if(full)return{abbr:abbrs[i],full:full,term:term.replace(new RegExp('\\b'+abbrs[i]+'\\b'),full)};}
     return null;
   }
-  /* Before LOOKUP_V 2 short words were dropped, so only a saved Wikipedia answer for a
-     term containing one (EC, pH, K) can be the wrong article. Those are looked up again;
-     every other saved answer, and any AI explanation, is kept rather than refetched. */
   function savedLookupTrusted(term,saved){
-    if(!saved)return false;if(saved.lookupV===LOOKUP_V||saved.source==='ai')return true;
-    // v2 already counted short words. A single word saved before v3 may be a search hit
-    // ("angiosperm" got the Angiosperm Phylogeny Group); it stays, with "Look it up again".
-    if(saved.lookupV>=2)return true;
-    var oldTokens=String(term||'').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim().split(/\s+/).filter(function(t){return t.length>2;});
-    return lookupTokens(term).every(function(t){return oldTokens.indexOf(t)>=0;});
+    if(!saved)return false;
+    if(saved.lookupV===LOOKUP_V)return saved.selectedTerm===term;
+    return (saved.source==='wiktionary'||saved.source==='wikipedia')&&!!saved.extract&&!saved.expansion&&lookupTitleKey(saved.title)===lookupTitleKey(term);
   }
   function plainLookupText(markup){
     var doc=new DOMParser().parseFromString('<div>'+String(markup||'')+'</div>','text/html');doc.querySelectorAll('script,style,sup.reference').forEach(function(node){node.remove();});
@@ -1026,8 +1151,8 @@
      plant of the clade Angiospermae…"), following "plural of" once. Abbreviations and
      symbols (EC, pH, N2) skip this and keep the paper's own spelled-out meaning. */
   async function wiktionaryEntry(term){
-    var word=String(term||'').trim();if(!/^\p{Ll}[\p{L}'’-]{2,}$/u.test(word)&&!/^\p{Lu}\p{Ll}[\p{L}'’-]+$/u.test(word))return null;
-    var tries=[word],seen={};if(word!==word.toLocaleLowerCase())tries.unshift(word.toLocaleLowerCase());
+    var word=String(term||'').trim();if(!/^[\p{L}][\p{L}'’ -]*$/u.test(word)||!/[\p{Ll}]/u.test(word)||/\b[A-Z]{2,}\b/.test(word))return null;
+    var tries=[word],seen={};if(word!==word.toLocaleLowerCase())tries.push(word.toLocaleLowerCase());
     for(var i=0;i<tries.length&&i<4;i++){
       var entry=tries[i];if(seen[entry])continue;seen[entry]=true;
       var response=await fetch('https://en.wiktionary.org/api/rest_v1/page/definition/'+encodeURIComponent(entry.replace(/ /g,'_')),{headers:{Accept:'application/json'}});
@@ -1035,7 +1160,7 @@
       var data=await response.json(),senses=[],lemma='';
       (data&&data.en||[]).forEach(function(part){(part.definitions||[]).forEach(function(sense){
         var text=plainLookupText(sense.definition),form=/^(?:plural|alternative (?:form|spelling)|inflection|present participle|past participle|simple past|third-person singular|comparative|superlative) of\b/i.test(text);
-        if(form&&!lemma){var link=String(sense.definition||'').match(/<a[^>]*>([^<]+)<\/a>/);if(link)lemma=link[1].trim();}
+        if(form&&!lemma){var link=String(sense.definition||'').match(/\bof\s*(?:<[^>]+>\s*)*?<a\b[^>]*>([^<]+)<\/a>/i);if(link)lemma=link[1].trim();}
         else if(text&&!form&&senses.length<2)senses.push((part.partOfSpeech?String(part.partOfSpeech).toLowerCase()+': ':'')+text);
       });});
       if(senses.length)return{title:entry,extract:senses.join(' '),url:'https://en.wiktionary.org/wiki/'+encodeURIComponent(entry.replace(/ /g,'_')),image:'',imagePage:'',source:'wiktionary'};
@@ -1045,32 +1170,38 @@
   }
   // The article a term names, following redirects ("Angiosperm" is "Flowering plant").
   async function wikipediaExactEntry(term){
+    if(/[|\n]/.test(term))return null;
     var data=await lookupJson('https://en.wikipedia.org/w/api.php',{action:'query',format:'json',formatversion:'2',origin:'*',titles:term,redirects:'1',prop:'extracts|pageimages|info|pageprops',exintro:'1',explaintext:'1',exchars:'700',piprop:'thumbnail|name',pithumbsize:'720',pilicense:'free',inprop:'url',ppprop:'disambiguation'});
     var page=data&&data.query&&data.query.pages&&data.query.pages[0];
     if(!page||page.missing||page.invalid||!page.extract||page.pageprops&&page.pageprops.disambiguation!==undefined)return null;
+    var title=lookupTitleKey(term);
+    (data.query.redirects||[]).forEach(function(redirect){
+      if(lookupTitleKey(redirect.from)===title)title=lookupTitleKey(redirect.to);
+    });
+    if(lookupTitleKey(page.title)!==title)return null;
     return{title:page.title,extract:page.extract,url:page.fullurl||'',image:page.thumbnail&&page.thumbnail.source||'',imagePage:page.pageimage?'https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(page.pageimage.replace(/ /g,'_')):page.fullurl||'',source:'wikipedia'};
+  }
+  async function namedCladeEntry(term){
+    var match=/^([\p{L}][\p{L} -]*) clade$/iu.exec(term);
+    if(!match)return null;
+    var name=match[1],titles=/s$/i.test(name)?[name]:[name,name+'s'];
+    for(var title of titles){
+      var entry=await wikipediaExactEntry(title);
+      if(!entry||!titles.some(function(candidate){return lookupTitleKey(candidate)===lookupTitleKey(entry.title);}))continue;
+      var subject=lookupTitleKey(entry.title);
+      var firstSentence=lookupTitleKey(entry.extract.split(/[.!?]/)[0]);
+      var declaration=firstSentence.match(/(?:^|, )(?:(?:the|in botany, the) )?([\p{L} -]+?) (?:is|are|forms?|constitutes?) (?:a |an |the )?(?:(?:large|major|monophyletic|diverse|unranked|informal|largest|well-supported) )*clade\b/u);
+      if(declaration&&declaration[1]===subject)return entry;
+    }
+    return null;
   }
   async function definitionEntry(term){
-    var steps=[wiktionaryEntry,wikipediaExactEntry,wikipediaEntry],failed=null;
-    for(var i=0;i<steps.length;i++){try{var found=await steps[i](term);if(found)return found;}catch(error){failed=error;}}
-    if(failed)throw failed;return null;
-  }
-  async function wikipediaEntry(term){
-    var data=await lookupJson('https://en.wikipedia.org/w/api.php',{action:'query',format:'json',formatversion:'2',origin:'*',generator:'search',gsrsearch:term,gsrnamespace:'0',gsrlimit:'6',prop:'extracts|pageimages|info',exintro:'1',explaintext:'1',exchars:'700',piprop:'thumbnail|name',pithumbsize:'720',pilicense:'free',inprop:'url'});
-    var normalized=term.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim(),tokens=lookupTokens(term),pages=data&&data.query&&data.query.pages||[];
-    var ranked=pages.filter(function(page){return page&&!page.missing&&page.extract;}).map(function(page){
-      var title=String(page.title||'').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim(),body=(title+' '+String(page.extract||'').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ')),covered=tokens.filter(function(t){return body.split(/\s+/).some(function(word){return word===t||t.length>4&&word.indexOf(t)===0&&word.length-t.length<=3;});}).length,titleCovered=tokens.filter(function(t){return title.split(/\s+/).some(function(word){return word===t;});}).length;
-      var allCovered=!tokens.length||covered===tokens.length,phraseMatch=body.indexOf(normalized)>=0,titleMatch=title===normalized||title.indexOf(normalized)>=0||normalized.indexOf(title)>=0;
-      return{page:page,valid:allCovered&&(phraseMatch||titleMatch||titleCovered>=Math.max(1,Math.ceil(tokens.length*.66))),score:tokens.length===1?(title===normalized?20:0)-(page.index||20):(title===normalized?20:normalized.indexOf(title)>=0?10:titleMatch?4:0)+(phraseMatch?7:0)+titleCovered*3+covered-(page.index||20)*.01};
-    }).filter(function(item){return item.valid;}).sort(function(a,b){return b.score-a.score;});
-    var page=ranked[0]&&ranked[0].page;if(!page)return null;
-    return{title:page.title,extract:page.extract,url:page.fullurl||'',image:page.thumbnail&&page.thumbnail.source||'',imagePage:page.pageimage?'https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(page.pageimage.replace(/ /g,'_')):page.fullurl||'',source:'wikipedia'};
-  }
-  async function commonsImage(term){
-    var data=await lookupJson('https://commons.wikimedia.org/w/api.php',{action:'query',format:'json',formatversion:'2',origin:'*',generator:'search',gsrsearch:term+' filetype:bitmap',gsrnamespace:'6',gsrlimit:'1',prop:'imageinfo',iiprop:'url|mime',iiurlwidth:'720'});
-    var page=data&&data.query&&data.query.pages&&data.query.pages[0],info=page&&page.imageinfo&&page.imageinfo[0];
-    if(!info||!info.thumburl||String(info.mime||'').indexOf('image/')!==0)return null;
-    return{url:info.thumburl,page:info.descriptionurl||''};
+    var failed;
+    for(var lookup of [wiktionaryEntry,wikipediaExactEntry,namedCladeEntry]){
+      try{var found=await lookup(term);if(found)return found;}catch(error){failed=error;}
+    }
+    if(failed)throw failed;
+    return null;
   }
   function lookupPaperContext(selection){
     var ch=find(currentId);if(!ch||!selection)return'';var source='';
@@ -1078,12 +1209,6 @@
     else{var text=selection.kind==='reader'?(ch.readerText||readerSourceText(ch)):(ch.fr||''),paragraphs=paras(text);source=paragraphs[Math.max(0,selection.para||0)]||'';}
     source=String(source).replace(/\s+/g,' ').trim();var needle=String(selection.text||'').replace(/\s+/g,' ').trim(),at=source.toLocaleLowerCase().indexOf(needle.toLocaleLowerCase());
     if(at<0)return source.slice(0,1400);return source.slice(Math.max(0,at-600),Math.min(source.length,at+needle.length+800));
-  }
-  async function aiGlossaryEntry(term,context){
-    if(!hasAiRoute())return null;byId('lookupTitle').textContent='Asking AI…';byId('lookupDefinition').textContent='Wikipedia has no clean entry, so I’m reading this term in the paper’s context.';
-    var ch=find(currentId),result=await runAi('You write careful glossary notes for scientific-paper readers. Define the selected term as used in the supplied excerpt. Be concise, concrete, and honest about ambiguity. Return only valid JSON with string fields title, definition, and image_query. The definition must be 2-3 sentences with no markdown. image_query must name one concrete scientific object, organism, process diagram, or instrument suitable for a Wikimedia Commons search; leave it empty if no honest visual exists.','Paper: '+(ch&&ch.title||'Untitled')+'\nSelected term: '+term+'\nNearby excerpt: '+String(context||'No nearby excerpt available.').slice(0,1800),360,function(message){byId('lookupTitle').textContent=message;});
-    var match=result.text.match(/\{[\s\S]*\}/),parsed=match&&JSON.parse(match[0]);if(!parsed||!String(parsed.definition||'').trim())throw new Error(result.provider+' returned no definition');
-    return{title:String(parsed.title||term).trim().slice(0,100),extract:String(parsed.definition).trim(),url:'',image:'',imagePage:'',imageQuery:String(parsed.image_query||'').trim().slice(0,100),source:'ai',provider:result.provider};
   }
   function rememberLookup(ch,termKey,result){
     if(!ch||!result)return;result=Object.assign({},result,{cachedAt:now(),lookupV:LOOKUP_V});ch.termLookups=ch.termLookups||{};ch.termLookups[termKey]=result;
@@ -1093,7 +1218,12 @@
   async function loadLookup(term,serial,context,fresh){
     var ch=find(currentId),termKey=term.toLocaleLowerCase(),key=String(currentId||'')+'|'+termKey;lastLookup={term:term,context:context};
     try{
-      var memoryHit=!fresh&&Object.prototype.hasOwnProperty.call(lookupCache,key),paperHit=!fresh&&!!(ch&&ch.termLookups&&Object.prototype.hasOwnProperty.call(ch.termLookups,termKey)&&savedLookupTrusted(term,ch.termLookups[termKey]));
+      var cached=ch&&ch.termLookups&&ch.termLookups[termKey],safeSaved=savedLookupTrusted(term,cached)?cached:null;
+      if(safeSaved&&safeSaved.lookupV!==LOOKUP_V){
+        // Earlier versions sometimes attached an image from a separate fuzzy search.
+        safeSaved=Object.assign({},safeSaved,{image:'',imagePage:'',selectedTerm:term});
+      }
+      var memoryHit=!fresh&&lookupCache[key]&&lookupCache[key].selectedTerm===term,paperHit=!fresh&&safeSaved;
       // A PDF opened only in paper view may have extracted its visible page but not
       // the page where the authors first spelled out EC. Finish the same page-text
       // build Find uses before deciding that the abbreviation has no definition.
@@ -1101,27 +1231,33 @@
         try{await ensurePdfFindTexts(ch,pdfDoc);}catch(paperTextError){}
         if(serial!==lookupSerial||currentId!==ch.id)return;
       }
-      var stale=!memoryHit&&!paperHit&&ch&&ch.termLookups&&Object.prototype.hasOwnProperty.call(ch.termLookups,termKey)?ch.termLookups[termKey]:null;
-      var expansion=memoryHit||paperHit?null:lookupExpansion(term,ch),result=null;
-      try{result=memoryHit?lookupCache[key]:paperHit?ch.termLookups[termKey]:expansion?await wikipediaEntry(expansion.term):await definitionEntry(term);
-        if(!result&&expansion&&expansion.term!==expansion.full)result=await definitionEntry(expansion.full);}
-      catch(fetchError){if(!stale)throw fetchError;result=stale;}
-      if(!result&&stale)result=stale;
-      if(result&&expansion)result=Object.assign({},result,{expansion:{abbr:expansion.abbr,full:expansion.full}});
-      if(serial!==lookupSerial)return;
+      var result=memoryHit?lookupCache[key]:paperHit;
       if(!result){
-        if(expansion)context='In this paper, '+expansion.abbr+' means '+expansion.full+'. '+context;
-        if(!hasAiRoute()){lookupCache[key]=null;showLookupProblem(term,'Wikipedia has no clean entry for this phrase. Set up on-device Gemini or add an AI provider key to explain it from the nearby paper context.');byId('lookupAiSetup').classList.remove('hidden');return;}
-        result=await aiGlossaryEntry(term,context);if(serial!==lookupSerial)return;
+        var expansion=lookupExpansion(term,ch);
+        try{
+          // A local abbreviation belongs to this paper and takes precedence over other senses.
+          result=await definitionEntry(expansion?expansion.term:term);
+          if(!result&&expansion&&expansion.full!==expansion.term)result=await definitionEntry(expansion.full);
+        }catch(error){if(!safeSaved&&!expansion)throw error;result=safeSaved;}
+        if(serial!==lookupSerial)return;
+        if(expansion&&!result)result={source:'paper',title:term,extract:'',url:''};
+        if(!result){
+          showLookupProblem(term,'No exact reference entry found for “'+term+'”.');
+          return;
+        }
+        if(expansion)result=Object.assign({},result,{expansion:{abbr:expansion.abbr,full:expansion.full}});
+        if(result!==safeSaved){
+          result=Object.assign({},result,{selectedTerm:term});
+          if(ch)rememberLookup(ch,termKey,result);
+        }
       }
+      if(serial!==lookupSerial)return;
       lookupCache[key]=result;renderLookup(term,result);
-      if(!result.image&&!result.imageChecked){var image=null;try{image=await commonsImage(result.imageQuery||result.title||term);}catch(imageError){}if(serial!==lookupSerial)return;result=Object.assign({},result,{imageChecked:true});if(image){result.image=image.url;result.imagePage=image.page;}lookupCache[key]=result;renderLookup(term,result);}
-      // A stale answer shown offline stays unconfirmed, so it is asked again next time.
-      if(ch&&result!==stale&&(!paperHit||ch.termLookups[termKey]!==result))rememberLookup(ch,termKey,result);
-    }catch(e){if(serial===lookupSerial){showLookupProblem(term,e&&e.aiSetup?e.message:'The reference lookup could not finish. Your highlight is still safe—try again when you are online.');if(e&&e.aiSetup)byId('lookupAiSetup').classList.remove('hidden');}}
+    }catch(e){
+      if(serial===lookupSerial){showLookupProblem(term,'Couldn’t reach the reference sources. Try again when you’re online.');byId('lookupRetry').classList.remove('hidden');}
+    }
   }
-  /* A saved answer that is not what the reader meant is asked for again, once, past both
-     caches. Offline the saved answer stays. */
+  /* A saved answer that is not what the reader meant can be refreshed explicitly. */
   var lastLookup=null;
   if(byId('lookupRetry'))byId('lookupRetry').onclick=function(){
     if(!lastLookup)return;var serial=++lookupSerial;byId('lookupRetry').classList.add('hidden');byId('lookupTitle').textContent='Looking up…';
@@ -1149,7 +1285,7 @@
     clearTimeout(lookupTimer);var serial=++lookupSerial,context=lookupPaperContext(selection);
     lookupTimer=setTimeout(function(){
       if(serial!==lookupSerial||selectionPointerDown)return;prepareLookup(term,rect);
-      if(term.length>140||term.split(/\s+/).length>14){var aiOffered=!/\bphloem-ai-region-(?:pending|restricted|unavailable)\b/.test(document.documentElement.className);showLookupProblem(term,'Define works on a word or a short phrase.'+(aiOffered?' For a sentence, use “What does this mean?” (it needs AI set up).':''));return;}
+      if(term.length>140||term.split(/\s+/).length>14){var aiOffered=!/\bphloem-ai-region-(?:pending|restricted|unavailable)\b/.test(document.documentElement.className);showLookupProblem(term,'Select a word or short phrase to look up.'+(aiOffered?' To ask about a longer selection, choose Ask AI.':''));return;}
       loadLookup(term,serial,context);
     },delay===undefined?LOOKUP_DELAY:delay);
   }
@@ -3309,7 +3445,7 @@
     }
     var migratedNotes={};Object.keys(ch.readerNotes||{}).forEach(function(key){var target=closest(+key),note=ch.readerNotes[key];migratedNotes[target]=migratedNotes[target]?migratedNotes[target]+'\n'+note:note;});
     new Set(Object.keys(ch.readerNotes||{}).concat(Object.keys(migratedNotes))).forEach(function(key){writeTypedNote(ch,'readerNotes',key,migratedNotes[key]||'');});
-    (ch.readerHighlights||[]).forEach(function(mark){var quote=String(mark.text||''),found=-1,offset=-1;newParas.some(function(p,i){var at=p.indexOf(quote);if(at>=0){found=i;offset=at;return true;}return false;});if(found<0)found=closest(mark.para||0);mark.para=found;if(offset>=0){mark.start=offset;mark.end=offset+quote.length;}});
+    (ch.readerHighlights||[]).forEach(function(mark){var quote=String(mark.text||''),found=-1,offset=-1;newParas.some(function(p,i){var at=p.indexOf(quote);if(at>=0){found=i;offset=at;return true;}return false;});if(found<0)found=closest(mark.para||0);if(mark.para!==found||(offset>=0&&(mark.start!==offset||mark.end!==offset+quote.length)))mark.anchorAt=Math.max(now(),(mark.anchorAt||0)+1);mark.para=found;if(offset>=0){mark.start=offset;mark.end=offset+quote.length;}});
   }
   /* Bump when layout-aware segmentation changes; anchored notes/highlights are remapped. */
   var READER_V=7;
@@ -5878,13 +6014,21 @@
   }
   function pdfPassageTextMap(root,range){
     var source=findTextMap(root,true,true),text='',entries=[],previous=null,vocab=Object.create(null),accentVocab=Object.create(null);
+    var characters=0,sourceStart=null,sourceEnd=null;
     (source.text.toLowerCase().match(/[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*/gu)||[]).forEach(function(word){vocab[word]=true;});
     (pdfAccentWordKey(source.text).match(/[\p{L}\p{M}\p{N}]+/gu)||[]).forEach(function(word){accentVocab[word]=true;});
     source.entries.forEach(function(entry){
+      var base=characters;characters+=entry.node.length;
       if(range&&!range.intersectsNode(entry.node))return;
       var offset=range&&range.startContainer===entry.node?range.startOffset:0;
       var end=range&&range.endContainer===entry.node?range.endOffset:entry.node.length;
       var value=entry.node.nodeValue.slice(offset,end);if(!value)return;
+      if(range&&value.trim()){
+        // Count PDF source characters independently of zoom, line spacing and
+        // temporary spans added by Find. Adjacent occurrences keep separate IDs.
+        if(sourceStart===null)sourceStart=base+offset+value.length-value.trimStart().length;
+        sourceEnd=base+offset+value.trimEnd().length;
+      }
       var separator=previous?source.text.slice(previous.end,entry.start):'',newLine=false;
       if(previous&&previous.span!==entry.span){
         var a=previous.span.getBoundingClientRect(),b=entry.span.getBoundingClientRect();
@@ -5923,7 +6067,7 @@
       var start=text.length;text+=value;
       entries.push({node:entry.node,span:entry.span,offset:offset,start:start,end:text.length});previous=entry;
     });
-    return{text:text,entries:entries};
+    return{text:text,entries:entries,sourceStart:sourceStart,sourceEnd:sourceEnd};
   }
   function wrapFindGroups(groups,activeIndex){
     var pieces=[];
@@ -8695,8 +8839,9 @@
     }
     return out.join('');
   }
-  function renderText(ch){
-    clearExcerptSourceCue();
+  function renderText(ch){renderTextContent(ch,false);}
+  function renderTextContent(ch,onlyHighlights){
+    if(!onlyHighlights)clearExcerptSourceCue();
     var isPdfReader=ch.kind==='pdf'&&readerMode==='text',source=isPdfReader?(ch.readerText||readerTextFromPages(ch.pageLines||[],ch.pageParagraphs||[])||ch.fr):ch.fr;
     var fr=paras(source),accentStyle=isPdfReader?readerAccentStyle(fr):'',en=isPdfReader?[]:paras(ch.en||''),noteMap=isPdfReader?ch.readerNotes:ch.notes,marks=isPdfReader?ch.readerHighlights:ch.textHighlights,scope=isPdfReader?'reader':'text';
     var reviewComments=ch.reviewComments||[],docxKinds=!isPdfReader&&ch.sourceType==='docx'?(ch.docxParagraphKinds||[]):[];
@@ -8708,16 +8853,26 @@
       if(readerMetaCache.id!==ch.id||readerMetaCache.v!==ch.readerV)readerMetaCache={id:ch.id,v:ch.readerV,meta:readerStructure(ch.pageLines||[],ch.pageParagraphs).meta};
       if(readerMetaCache.meta.length===fr.length)meta=readerMetaCache.meta;
     }
+    // During sync, repaint just the passages so an open margin-note editor,
+    // its selection, the figures and the current scroll position survive.
+    var originals=onlyHighlights&&byId('textDocument').querySelectorAll('[data-para-index]');
+    if(originals&&originals.length!==fr.length)originals=null;
     fr.forEach(function(p,i){
       var n=noteMap[i]||'',m=meta&&meta[i]||null;
+      var passage=styledTextHtml(isPdfReader?readerAccents(p,accentStyle):p,marks,m&&m.r,i,reviewComments);
+      if(originals){
+        if(originals[i].innerHTML!==passage)originals[i].innerHTML=passage;
+        return;
+      }
       var kind=m?m.k:(docxKinds[i]||(p.length<90&&(/^[A-Z][A-Z\s\d:.,&()/-]{4,}$/.test(p)||/^\d+(?:\.\d+)*\s+[A-Z]/.test(p))?'h3':''));
       var cls=kind==='h1'?' reader-heading reader-h1':kind==='h2'?' reader-heading reader-h2':kind==='h3'?' reader-heading reader-h3':kind==='cap'?' reader-cap':kind==='eq'?' reader-eq':'';
       if(startAt[i])out+='<div class="page-marker">Page '+startAt[i]+'<button type="button" data-goto-page="'+startAt[i]+'">view page</button></div>';
       var fig=m&&m.f!==undefined?'<figure class="reader-fig"><button class="reader-fig-open" type="button" aria-label="'+(kind==='eq'?'Open this equation full screen':'Open this figure full screen')+'"><img data-fig="'+esc(ch.id)+':'+m.f+'" alt="'+(kind==='eq'?'Equation from the paper':'Figure from the paper')+'" loading="lazy"></button></figure>':'';
       /* With the typeset crop on screen, the extracted symbol soup would only echo it. */
       if(kind==='eq'&&fig)cls+=' eq-figured';
-      out+='<section class="para'+cls+'">'+fig+'<div class="original" data-para-index="'+i+'">'+styledTextHtml(isPdfReader?readerAccents(p,accentStyle):p,marks,m&&m.r,i,reviewComments)+'</div>'+(en[i]?'<div class="translation">'+esc(en[i])+'</div>':'')+'<button class="para-action" data-note="'+i+'">'+(n?'Edit margin note •':'Add margin note')+'</button><textarea class="inline-note '+(n?'':'hidden')+'" data-note-area="'+i+'" data-note-scope="'+scope+'" placeholder="Note on this paragraph…">'+esc(n)+'</textarea></section>';
+      out+='<section class="para'+cls+'">'+fig+'<div class="original" data-para-index="'+i+'">'+passage+'</div>'+(en[i]?'<div class="translation">'+esc(en[i])+'</div>':'')+'<button class="para-action" data-note="'+i+'">'+(n?'Edit margin note •':'Add margin note')+'</button><textarea class="inline-note '+(n?'':'hidden')+'" data-note-area="'+i+'" data-note-scope="'+scope+'" placeholder="Note on this paragraph…">'+esc(n)+'</textarea></section>';
     });
+    if(originals){queueFindRefresh();return;}
     byId('textDocument').classList.toggle('reader-document',isPdfReader);byId('textDocument').innerHTML=out;
     if(meta)loadFigureImages();
     var reviewsButton=byId('openReaderReviews');if(reviewsButton)reviewsButton.onclick=function(){switchTab('reviewsPanel');if(temporaryNotebookMode())toggleSheet(true);else setNotebookCollapsed(false,true);};
@@ -9464,18 +9619,18 @@
   };
   function refreshSyncedNoteEditors(){
     var ch=find(currentId);if(!ch)return;
-    function update(field,text){
-      if(!field||field.value===text)return;
-      var old=field.value,start=field.selectionStart,end=field.selectionEnd,offset=text.indexOf(old);
-      field.value=text;
-      if(document.activeElement===field&&offset>=0)field.setSelectionRange(offset+start,offset+end);
-    }
-    update(byId('pageNote'),ch.pageNotes?.[noteKey()]||'');
+    updateSyncedNoteField(byId('pageNote'),ch.pageNotes?.[noteKey()]||'');
     byId('textDocument').querySelectorAll('[data-note-area]').forEach(function(field){
       var scope=field.dataset.noteScope==='reader'?'readerNotes':'notes';
-      update(field,ch[scope]?.[field.dataset.noteArea]||'');
+      updateSyncedNoteField(field,ch[scope]?.[field.dataset.noteArea]||'');
     });
     renderNoteIndex();
+  }
+  function updateSyncedNoteField(field,text){
+    if(!field||field.value===text)return;
+    var old=field.value,start=field.selectionStart,end=field.selectionEnd,offset=text.indexOf(old);
+    field.value=text;
+    if(document.activeElement===field&&offset>=0)field.setSelectionRange(offset+start,offset+end);
   }
   function noteKey(){ return readerMode==='pdf' ? String(currentPage) : 'document'; }
   function loadPageNote(){ var ch=find(currentId); if(!ch) return; var key=noteKey(); byId('noteHeading').textContent=readerMode==='pdf'?'Page '+currentPage+' note':'Paper note'; byId('pageNote').value=(ch.pageNotes||{})[key]||''; }
@@ -10906,9 +11061,10 @@
     if(readerMode==='pdf'){
       var host=range.commonAncestorContainer.nodeType===1?range.commonAncestorContainer:range.commonAncestorContainer.parentElement;
       var page=host&&host.closest?host.closest('.pdf-page'):null;if(!page||!byId('pdfFrame').contains(page)||!page.querySelector('.text-layer').contains(range.commonAncestorContainer))return;
-      text=pdfPassageTextMap(page.querySelector('.text-layer'),range).text.replace(/\s+/g,' ').trim();if(!text)return null;
+      var mapped=pdfPassageTextMap(page.querySelector('.text-layer'),range);
+      text=mapped.text.replace(/\s+/g,' ').trim();if(!text)return null;
       var base=page.getBoundingClientRect(),rects=selectionGeometry(function(){return Array.from(range.getClientRects());}).filter(function(r){return r.width>1&&r.height>1;}).map(function(r){var x=Math.max(0,(r.left-base.left-1.5)/base.width),y=Math.max(0,(r.top-base.top+r.height*.12)/base.height);return{x:x,y:y,w:Math.min(1-x,(r.width+3)/base.width),h:Math.min(1-y,(r.height*.76)/base.height)};}).filter(function(r){return r.x<1&&r.y<1;});rects=mergeHighlightRects(rects);
-      if(rects.length)return{kind:'pdf',page:+page.dataset.page||currentPage,text:text,rects:rects};
+      if(rects.length)return{kind:'pdf',page:+page.dataset.page||currentPage,text:text,rects:rects,sourceStart:mapped.sourceStart,sourceEnd:mapped.sourceEnd};
     }else{
       var original=range.commonAncestorContainer.nodeType===1?range.commonAncestorContainer:range.commonAncestorContainer.parentElement;original=original&&original.closest('.original');if(!original||!byId('textDocument').contains(original))return;
       var startOwner=range.startContainer.nodeType===1?range.startContainer:range.startContainer.parentElement,endOwner=range.endContainer.nodeType===1?range.endContainer:range.endContainer.parentElement;if(!original.contains(startOwner)||!original.contains(endOwner))return;
@@ -11876,9 +12032,13 @@
   function savePendingHighlight(note,keepCard){
     clearTimeout(highlightCommitTimer);var ch=find(currentId),h=pendingSelection;if(!ch||!h)return;
     var existing=existingHighlightRef(h);if(existing){clearPendingSelection(true);openHighlightCard(existing,selectionAnchor);return{kind:existing.kind,page:existing.page,id:existing.id,item:existing.item,selection:h,existing:true};}
-    var item={id:uid('h'),text:h.text,color:highlightColor,at:now()};if(String(note||'').trim())item.note=String(note).trim();var saved;
+    var item={id:passageHighlightId(h.kind,h.page,h),text:h.text,color:highlightColor,at:now()};
+    setPassageHighlightPresence(ch,item,true);
+    if(note)setPassageHighlightNote(item,String(note).trim());
+    var saved;
     if(h.kind==='pdf'){
       var page=String(h.page);if(!ch.highlights[page])ch.highlights[page]=[];item.rects=h.rects;
+      if(Number.isInteger(h.sourceStart)&&h.sourceEnd>h.sourceStart){item.sourceStart=h.sourceStart;item.sourceEnd=h.sourceEnd;}
       /* Text-offset anchor beside the rects: offsets into the whitespace-normalized
          page text, so a future re-extraction can re-derive where this quote lives. */
       var pageText=String((ch.pageTexts||[])[h.page-1]||'').replace(/\s+/g,' '),found=pageText.indexOf(h.text);
@@ -11901,12 +12061,9 @@
     if(selectionNoteTarget)return selectionNoteTarget;selectionNoteTarget=savePendingHighlight('',true);return selectionNoteTarget;
   }
   byId('selectionClose').onclick=function(){clearPendingSelection();};
-  // Define is for a word or short phrase; a sentence goes to "What does this mean?".
-  function longPassage(text){text=String(text||'').replace(/\s+/g,' ').trim();return text.length>140||text.split(' ').length>14;}
   byId('selectionExplain').onclick=function(){
-    var selection=pendingSelection||lastAskSelection,rect=selectionAnchor;if(!selection)return;
-    if(longPassage(selection.text)&&hasAiRoute()){explainSelection(selection,rect);return;}
-    queueLookup(selection.text,rect,selection,0);
+    var selection=pendingSelection||selectionNoteTarget&&selectionNoteTarget.selection||lastAskSelection;
+    if(selection)queueLookup(selection.text,selectionAnchor,selection,0);
   };
   if(byId('selectionMeaning'))byId('selectionMeaning').onclick=function(){var selection=pendingSelection||lastAskSelection;if(selection)explainSelection(selection,selectionAnchor);};
   if(byId('selectionResearch'))byId('selectionResearch').onclick=function(){var selection=pendingSelection||selectionNoteTarget&&selectionNoteTarget.selection||lastAskSelection;if(selection)researchRelevance(selection,selectionAnchor);};
@@ -11930,11 +12087,13 @@
     refreshSelectionNoteThread();placeSelectionCard();requestAnimationFrame(function(){byId('selectionNote').focus({preventScroll:true});});
   };
   byId('selectionNote').oninput=function(){
-    var target=ensureSelectionNoteTarget(),ch=find(currentId);if(!target||!ch)return;if(this.value.trim())target.item.note=this.value;else delete target.item.note;
+    var target=ensureSelectionNoteTarget(),ch=find(currentId);if(!target||!ch)return;
+    var mark=findHighlightRecord(target);if(!mark)return;target.item=mark;setPassageHighlightNote(mark,this.value);
     touchTyping(ch);renderNoteIndex();byId('selectionNoteStatus').textContent=this.value.trim()?'Saved locally':'Highlight saved · note is empty';refreshSelectionNoteThread();placeSelectionCard();
   };
   byId('selectionNote').onfocus=function(){if(selectionNoteTarget)setSelectionAction('selectionAddNote');};
-  byId('selectionNoteAi').onclick=openSelectionInAi;
+  byId('selectionNoteAi').onclick=function(){openSelectionInAi(true);};
+  byId('selectionAskAi').onclick=function(){openSelectionInAi(false);};
   function highlightListFor(ch,kind,page){
     if(kind==='pdf'){ch.highlights=ch.highlights||{};if(!ch.highlights[String(page)])ch.highlights[String(page)]=[];return ch.highlights[String(page)];}
     if(kind==='reader'){ch.readerHighlights=ch.readerHighlights||[];return ch.readerHighlights;}
@@ -11950,10 +12109,29 @@
     else if(readerMode==='text')renderText(ch);
     renderNoteIndex();
   }
+  function refreshSyncedHighlights(){
+    var ch=find(currentId);if(!ch)return;
+    if(readerMode==='pdf')renderPdfHighlights();
+    else if(readerMode==='text')renderTextContent(ch,true);
+    if(selectionNoteTarget){
+      var mark=findHighlightRecord(selectionNoteTarget);
+      if(!mark)clearPendingSelection();
+      else{
+        selectionNoteTarget.item=mark;
+        updateSyncedNoteField(byId('selectionNote'),mark.note||'');
+        document.querySelectorAll('[data-card-color]').forEach(function(button){
+          var selected=button.dataset.cardColor===(mark.color||'yellow');
+          button.classList.toggle('selected',selected);button.setAttribute('aria-pressed',String(selected));
+        });
+      }
+    }
+    renderNoteIndex();
+  }
   function removeHighlight(kind,page,id){
     var ch=find(currentId);if(!ch||!id)return false;
     var list=highlightListFor(ch,kind,page),item=list.find(function(h){return h.id===id;});
     if(!item)return false;
+    setPassageHighlightPresence(ch,item,false);
     var next=list.filter(function(h){return h.id!==id;});
     if(kind==='pdf')ch.highlights[String(page)]=next;
     else if(kind==='reader')ch.readerHighlights=next;
@@ -12014,8 +12192,8 @@
          ink. Keep the original records, notes, IDs and stacking order for Undo. */
       action.entries.slice().sort(function(a,b){return a.index-b.index;}).forEach(function(entry){
         var list=highlightListFor(ch,entry.kind,entry.page),index=list.findIndex(function(item){return item.id===entry.item.id;});
-        if(undoing){if(index<0)list.splice(Math.min(entry.index,list.length),0,entry.item);}
-        else if(index>=0)list.splice(index,1);
+        if(undoing&&index<0){setPassageHighlightPresence(ch,entry.item,true);list.splice(Math.min(entry.index,list.length),0,entry.item);}
+        if(!undoing&&index>=0){entry.item=list[index];setPassageHighlightPresence(ch,entry.item,false);list.splice(index,1);}
       });
       clearPendingSelection();touch(ch);
       var refreshed=new Set();action.entries.forEach(function(entry){var key=entry.kind+':'+entry.page;if(!refreshed.has(key)){refreshed.add(key);refreshHighlightViews(entry.kind,entry.page);}});
@@ -12024,16 +12202,14 @@
     var list=highlightListFor(ch,action.kind,action.page);
     if(action.op==='recolor'){
       var rec=list.find(function(h){return h.id===action.item.id;});if(!rec)return false;
-      rec.color=undoing?action.from:action.to;
+      setPassageHighlightColor(rec,undoing?action.from:action.to);
       if(activeCardRef&&activeCardRef.id===rec.id)document.querySelectorAll('[data-card-color]').forEach(function(b){var selected=b.dataset.cardColor===rec.color;b.classList.toggle('selected',selected);b.setAttribute('aria-pressed',String(selected));});
     }else{
       var insert=(action.op==='add')?undoing===false:undoing===true;
-      if(insert){if(!list.find(function(h){return h.id===action.item.id;}))list.push(action.item);}
-      else{
-        var next=list.filter(function(h){return h.id!==action.item.id;});
-        if(action.kind==='pdf')ch.highlights[String(action.page)]=next;
-        else if(action.kind==='reader')ch.readerHighlights=next;
-        else ch.textHighlights=next;
+      var index=list.findIndex(function(mark){return mark.id===action.item.id;});
+      if(insert&&index<0){setPassageHighlightPresence(ch,action.item,true);list.push(action.item);}
+      if(!insert&&index>=0){
+        action.item=list[index];setPassageHighlightPresence(ch,action.item,false);list.splice(index,1);
         if(activeCardRef&&activeCardRef.id===action.item.id)hideHighlightCard();
       }
     }
@@ -12075,7 +12251,7 @@
   function recolorHighlight(ref,to){
     var rec=findHighlightRecord(ref);if(!rec||!to||to===(rec.color||'yellow'))return false;
     recordHighlightAction({op:'recolor',kind:ref.kind,page:ref.page,item:rec,from:rec.color||'yellow',to:to});
-    rec.color=to;var ch=find(currentId);if(ch)touch(ch);
+    setPassageHighlightColor(rec,to);var ch=find(currentId);if(ch)touch(ch);
     if(activeCardRef&&activeCardRef.id===rec.id)document.querySelectorAll('[data-card-color]').forEach(function(x){var selected=x.dataset.cardColor===to;x.classList.toggle('selected',selected);x.setAttribute('aria-pressed',String(selected));});
     refreshHighlightViews(ref.kind,ref.page);return true;
   }
@@ -12308,7 +12484,7 @@
     var ch=find(currentId),box=byId('selectionAiThread');if(!ch||!box)return;var thread=aiThreadDraft?null:activeAiThread(ch),html='';
     if(thread)html+='<div class="ai-thread-meta">'+esc(thread.contextLabel||'Passage thread')+' · '+new Date(thread.createdAt||thread.updatedAt||now()).toLocaleDateString()+'</div>';
     (thread&&thread.messages||[]).forEach(function(message){html+=aiTurnHtml(message.role,message.content);});if(pending)html+='<div class="ai-turn pending">'+esc(pending)+'</div>';
-    if(!html)html='<div class="ai-thread-empty">Ask a question, test your note, or keep thinking with the passage beside you.</div>';box.innerHTML=html;byId('selectionAiSend').textContent=thread&&thread.messages.length?'Reply':'Ask';
+    box.innerHTML=html;byId('selectionAiSend').textContent=thread&&thread.messages.length?'Reply':'Ask';
     requestAnimationFrame(function(){box.scrollTop=box.scrollHeight;placeSelectionCard();});
   }
   function showAiSetupStatus(targetId,message){
@@ -12321,25 +12497,66 @@
     var input=byId('selectionAiQuestion');input.value='';growSelectionAiQuestion();byId('selectionAiStatus').textContent='Asking your note…';askSelectionAi(note);return true;
   }
   async function askSelectionAi(preset){
-    var ch=find(currentId),input=byId('selectionAiQuestion'),q=String(preset||input.value).trim();if(!q||!ch||!aiContext||!aiContext.text)return;
+    var ch=find(currentId),input=byId('selectionAiQuestion'),q=String(preset||input.value).trim();if(!q||!ch||!aiContext||!aiContext.text||byId('selectionAiSend').disabled)return;
     if(!hasAiRoute()){showAiSetupStatus('selectionAiStatus','On-device Gemini is not available here. Choose a cloud provider and add its key.');return;}
-    var thread=aiThreadDraft?null:activeAiThread(ch),created=false;if(!thread){thread=newAiThread(ch,selectionNoteRef());created=true;}
-    var sentAt=now();thread.messages.push({role:'user',content:q,at:sentAt});thread.updatedAt=sentAt;input.value='';growSelectionAiQuestion();renderSelectionAiThread('Thinking…');renderQa('Thinking…');
-    var button=byId('selectionAiSend');button.disabled=true;byId('selectionAiStatus').textContent='Thinking…';setTaskProgress('selectionAiProgress',null);
+    var session=selectionAiSession,thread=aiThreadDraft?null:activeAiThread(ch),created=!thread;
+    if(!thread){
+      thread=newAiThread(ch,selectionAiFromNote?selectionNoteRef():'');
+      if(!selectionAiFromNote)thread.passageOnly=true;
+    }
+    function stillOpen(){
+      return session===selectionAiSession&&currentId===ch.id&&byId('selectionCard').classList.contains('ai-open');
+    }
+    var turn={role:'user',content:q,at:now()};
+    thread.messages.push(turn);thread.updatedAt=turn.at;input.value='';growSelectionAiQuestion();renderSelectionAiThread('Thinking…');renderQa('Thinking…');
+    var button=byId('selectionAiSend');button.disabled=true;byId('selectionAiNew').disabled=true;byId('selectionAiStatus').textContent='Thinking…';setTaskProgress('selectionAiProgress',null);
     try{
-      var result=await runAiMessages(aiThreadMessages(ch,thread),1200,function(message,progress){byId('selectionAiStatus').textContent=message;setTaskProgress('selectionAiProgress',progress);});
-      thread.messages.push({role:'assistant',content:result.text,provider:result.provider,at:now()});if(thread.messages.length>24){thread.messages=thread.messages.slice(-24);if(thread.messages[0]&&thread.messages[0].role==='assistant')thread.messages.shift();}thread.updatedAt=now();ch.aiThreads=ch.aiThreads.filter(function(item){return item.id!==thread.id;});ch.aiThreads.unshift(thread);ch.activeAiThreadId=thread.id;
-      ch.questions.unshift({id:uid('q'),threadId:thread.id,question:q,answer:result.text,provider:result.provider,contextLabel:thread.contextLabel,excerpt:thread.contextText.slice(0,1200),at:now()});ch.questions=ch.questions.slice(0,40);touch(ch);byId('selectionAiStatus').textContent='Saved in this note thread · '+result.provider+'.';setTaskProgress('selectionAiProgress',100);renderSelectionAiThread();renderQa();
+      var result=await runAiMessages(aiThreadMessages(ch,thread),1200,function(message,progress){
+        if(stillOpen()){byId('selectionAiStatus').textContent=message;setTaskProgress('selectionAiProgress',progress);}
+      });
+      thread.messages.push({role:'assistant',content:result.text,provider:result.provider,at:now()});
+      if(thread.messages.length>24){thread.messages=thread.messages.slice(-24);if(thread.messages[0].role==='assistant')thread.messages.shift();}
+      thread.updatedAt=now();ch.aiThreads=ch.aiThreads.filter(function(item){return item.id!==thread.id;});ch.aiThreads.unshift(thread);
+      ch.questions.unshift({id:uid('q'),threadId:thread.id,question:q,answer:result.text,provider:result.provider,contextLabel:thread.contextLabel,excerpt:thread.contextText.slice(0,1200),at:now()});
+      ch.questions=ch.questions.slice(0,40);touch(ch);
+      if(stillOpen()){
+        byId('selectionAiStatus').textContent='Saved to this conversation · '+result.provider+'.';
+        setTaskProgress('selectionAiProgress',100);renderSelectionAiThread();
+      }
     }catch(error){
-      if(thread.messages[thread.messages.length-1]&&thread.messages[thread.messages.length-1].role==='user'&&thread.messages[thread.messages.length-1].content===q)thread.messages.pop();if(created&&!thread.messages.length){ch.aiThreads=ch.aiThreads.filter(function(item){return item.id!==thread.id;});ch.activeAiThreadId=ch.aiThreads[0]?ch.aiThreads[0].id:'';aiThreadDraft=true;}
-      if(!preset){input.value=q;growSelectionAiQuestion();}setTaskProgress('selectionAiProgress',false);if(error&&error.aiSetup)showAiSetupStatus('selectionAiStatus',error.message);else byId('selectionAiStatus').textContent=error.message||'AI request failed';renderSelectionAiThread();renderQa();
-    }button.disabled=false;
+      thread.messages=thread.messages.filter(function(message){return message!==turn;});
+      if(created&&!thread.messages.length){
+        ch.aiThreads=ch.aiThreads.filter(function(item){return item.id!==thread.id;});
+        if(ch.activeAiThreadId===thread.id){ch.activeAiThreadId=ch.aiThreads[0]?ch.aiThreads[0].id:'';if(stillOpen())aiThreadDraft=true;}
+      }
+      if(stillOpen()){
+        if(!preset){input.value=q;growSelectionAiQuestion();}setTaskProgress('selectionAiProgress',false);
+        if(error&&error.aiSetup)showAiSetupStatus('selectionAiStatus',error.message);
+        else byId('selectionAiStatus').textContent=error.message||'AI request failed';
+        renderSelectionAiThread();
+      }
+    }finally{
+      if(stillOpen()){button.disabled=false;byId('selectionAiNew').disabled=false;}
+      if(currentId===ch.id)renderQa();
+    }
   }
   byId('selectionAiQuestion').addEventListener('input',growSelectionAiQuestion);
   byId('selectionAiQuestion').onkeydown=function(event){if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();askSelectionAi();}};
   byId('selectionAiSend').onclick=function(){askSelectionAi();};
-  byId('selectionAiNew').onclick=function(){aiThreadDraft=true;renderSelectionAiThread();if(!askSelectionNote())byId('selectionAiStatus').textContent='New thread — write a note first.';byId('selectionAiQuestion').focus({preventScroll:true});};
-  byId('selectionAiBack').onclick=function(){byId('selectionCard').classList.remove('ai-open');byId('selectionCard').classList.add('note-open');byId('selectionAiBox').classList.add('hidden');byId('selectionContext').classList.add('hidden');byId('selectionEyebrow').textContent='Note on highlight';setSelectionAction('selectionAddNote');refreshSelectionNoteThread();placeSelectionCard();};
+  byId('selectionAiNew').onclick=function(){
+    aiThreadDraft=true;byId('selectionAiStatus').textContent='';renderSelectionAiThread();
+    if(selectionAiFromNote)askSelectionNote();
+    byId('selectionAiQuestion').focus({preventScroll:true});
+  };
+  byId('selectionAiBack').onclick=function(){
+    var target=selectionNoteTarget,selection=selectionAiPassage;
+    if(target){
+      openHighlightCard({kind:target.kind,page:target.page,id:target.id},selectionAnchor);
+    }else if(selection){
+      showSelectionCard(selection,selectionAnchor);pendingSelection=selection;lastAskSelection=selection;
+      byId('highlightBtn').classList.add('ready');syncHighlightColorUi();syncTouchDockStates();
+    }
+  };
   async function askAi(){
     var ch=find(currentId),q=byId('aiQuestion').value.trim();if(!q)return;
     if(!aiContext||!aiContext.text){if(!setCurrentPageContext()){byId('aiStatus').textContent='Pick a context first: current page, your selection, the guide area, or a screenshot.';return;}}
@@ -13507,21 +13724,23 @@
     Object.keys(inc.merged||{}).forEach(function(dropId){var keepId=inc.merged[dropId];if(!keepId||dropId===keepId)return;if(state.merged[dropId]!==keepId){state.merged[dropId]=keepId;changed=true;}if(find(dropId))queueDuplicateStorage(keepId,dropId);});
     Object.keys(inc.deleted||{}).forEach(function(id){if((inc.deleted[id]||0)>(state.deleted[id]||0)){state.deleted[id]=inc.deleted[id];changed=true;}});
     var kept=state.chapters.filter(function(ch){if(!state.deleted[ch.id])return true;var keepId=resolvedPaperId(ch.id);if(keepId!==ch.id)queueDuplicateStorage(keepId,ch.id);else deletePdf(ch.id);changed=true;return false;});if(kept.length!==state.chapters.length)state.chapters=kept;
-    var openNotesChanged=false;
+    var openNotesChanged=false,openHighlightsChanged=false;
     (inc.chapters||[]).forEach(function(remote){
       if(!remote||!remote.id||state.deleted[remote.id])return;normalize(remote,{foldValidationNow:foldValidationNow});var local=find(remote.id);
       if(!local){state.chapters.push(remote);if(remote.kind==='pdf')saveDerivedSoon(remote);changed=true;return;}
       if(mergeTypedNotes(local,remote)){changed=true;if(local.id===currentId)openNotesChanged=true;}
+      var passageMerge={};
+      if(mergePassageHighlights(local,remote,passageMerge)){changed=true;if(local.id===currentId)openHighlightsChanged=true;}
       if(mergePdfInk(local,local,remote))changed=true;remote.pdfInk=local.pdfInk;remote.pdfInkDeleted=local.pdfInkDeleted;
       /* Sticky notes merge note by note on both paths below. An older version keeps them
          when it takes a newer copy but drops them when its own copy is newer, so when the
          incoming copy lacked notes held here, the merged copy is stamped newer than it:
          that device then takes it whole and keeps the notes from then on. */
-      var stickyHeal=false;
+      var annotationHeal=passageMerge.remoteChanged;
       if(typeof mergePdfStickies==='function'&&window.PhloemStickies&&(local.pdfStickies!==undefined||local.pdfStickiesDeleted!==undefined||remote.pdfStickies!==undefined||remote.pdfStickiesDeleted!==undefined)){
         var incomingStickies=window.PhloemStickies.signature(remote.pdfStickies,remote.pdfStickiesDeleted);
         if(mergePdfStickies(local,local,remote))changed=true;remote.pdfStickies=local.pdfStickies;remote.pdfStickiesDeleted=local.pdfStickiesDeleted;
-        stickyHeal=incomingStickies!==window.PhloemStickies.signature(local.pdfStickies,local.pdfStickiesDeleted);
+        annotationHeal=annotationHeal||incomingStickies!==window.PhloemStickies.signature(local.pdfStickies,local.pdfStickiesDeleted);
       }
       if(typeof mergeReadingKeeps==='function'){
         if(mergeReadingKeeps(remote,local,remote))changed=true;
@@ -13540,8 +13759,8 @@
         if(mergePdfFolds(local,local,remote,foldValidationNow))changed=true;
       }
       var localReviewAt=reviewStateStamp(local),remoteReviewAt=reviewStateStamp(remote),cursor=newerPdfPosition(local.pdfPosition,remote.pdfPosition),lastOpened=Math.max(+local.lastOpenedAt||0,+remote.lastOpenedAt||0),readThrough=Math.max(+local.readThroughPage||0,+remote.readThroughPage||0);
-      if(stickyHeal&&(+local.updatedAt||0)===(+remote.updatedAt||0)){local.updatedAt=(+remote.updatedAt||0)+1;changed=true;}
-      if((remote.updatedAt||0)>(local.updatedAt||0)){if(stickyHeal)remote.updatedAt=(+remote.updatedAt||0)+1;mergeStampedFields(remote,local);if(localReviewAt>remoteReviewAt)copyReviewState(remote,local);if(cursor){remote.pdfPosition=cursor;remote.readPage=cursor.page;if(Number.isFinite(cursor.zoom)){remote.zoom=cursor.zoom;remote.zoomPreferenceV=PDF_ZOOM_PREFERENCE_VERSION;}}remote.lastOpenedAt=lastOpened;remote.readThroughPage=readThrough||remote.readThroughPage;state.chapters[state.chapters.indexOf(local)]=remote;if(remote.kind==='pdf')saveDerivedSoon(remote);changed=true;return;}
+      if(annotationHeal&&(+local.updatedAt||0)===(+remote.updatedAt||0)){local.updatedAt=(+remote.updatedAt||0)+1;changed=true;}
+      if((remote.updatedAt||0)>(local.updatedAt||0)){if(annotationHeal)remote.updatedAt=(+remote.updatedAt||0)+1;mergeStampedFields(remote,local);if(localReviewAt>remoteReviewAt)copyReviewState(remote,local);if(cursor){remote.pdfPosition=cursor;remote.readPage=cursor.page;if(Number.isFinite(cursor.zoom)){remote.zoom=cursor.zoom;remote.zoomPreferenceV=PDF_ZOOM_PREFERENCE_VERSION;}}remote.lastOpenedAt=lastOpened;remote.readThroughPage=readThrough||remote.readThroughPage;state.chapters[state.chapters.indexOf(local)]=remote;if(remote.kind==='pdf')saveDerivedSoon(remote);changed=true;return;}
       if(cursor&&(!local.pdfPosition||(cursor.updatedAt||0)>(local.pdfPosition.updatedAt||0))){local.pdfPosition=cursor;local.readPage=cursor.page;if(Number.isFinite(cursor.zoom)){local.zoom=cursor.zoom;local.zoomPreferenceV=PDF_ZOOM_PREFERENCE_VERSION;}changed=true;}
       if(lastOpened>(+local.lastOpenedAt||0)){local.lastOpenedAt=lastOpened;changed=true;}if(readThrough>(+local.readThroughPage||0)){local.readThroughPage=readThrough;changed=true;}
       if(mergeStampedFields(local,remote))changed=true;
@@ -13551,6 +13770,7 @@
     if(migrateReviewWorkspaceLabels(state,true))changed=true;
     var exact=duplicateGroups(state.chapters,true);if(exact.length){collapseDuplicateGroups(exact);changed=true;}
     if(currentId&&state.deleted[currentId]){var resolved=resolvedPaperId(currentId);if(find(resolved)){currentId=resolved;try{localStorage.setItem(LAST_OPEN_KEY,resolved);}catch(e){}}else{currentId=null;pdfDoc=null;if(!byId('readerPage').classList.contains('hidden'))showPage('libraryPage');}}
+    if(openHighlightsChanged&&currentId)refreshSyncedHighlights();
     if(openNotesChanged&&currentId)refreshSyncedNoteEditors();
     if(changed&&currentId&&typeof renderReadingKeeps==='function')renderReadingKeeps();
     if(changed&&currentId&&typeof renderPdfStickies==='function'){renderPdfStickies();syncStickyEditor();}

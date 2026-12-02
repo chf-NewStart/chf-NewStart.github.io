@@ -36,9 +36,9 @@
   <meta name="apple-mobile-web-app-title" content="Phloem">
   <link rel="preload" href="/fonts/houfu-hand.woff2" as="font" type="font/woff2" crossorigin>
   <meta name="theme-color" content="#f3f0e8">
-  <link rel="stylesheet" href="/reading.css?v=260">
-  <link rel="stylesheet" href="/reading-fold.css?v=260">
-  <link rel="stylesheet" href="/reading-workspace.css?v=260">
+  <link rel="stylesheet" href="/reading.css?v=261">
+  <link rel="stylesheet" href="/reading-fold.css?v=261">
+  <link rel="stylesheet" href="/reading-workspace.css?v=261">
 </head>
 <body class="library-view">
   <header class="masthead">
@@ -671,9 +671,10 @@
           <button class="lookup-close" id="selectionClose" type="button" aria-label="Close selection actions">×</button>
         </div>
         <div class="selection-phone-row" id="selectionPhoneRow" role="group" aria-label="Quick actions">
-          <button class="selection-explain" type="button" data-phone-proxy="selectionExplain"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg><span>Define</span></button>
+          <button class="selection-explain" type="button" data-phone-proxy="selectionExplain"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg><span>Look up term</span></button>
           <button class="selection-explain" type="button" data-phone-proxy="selectionHighlight"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 4.5 5 5L10 19H5v-5z"/><path d="M4 21h16"/></svg><span>Highlight</span></button>
-          <button class="selection-explain" type="button" data-phone-proxy="selectionCopy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg><span>Copy</span></button>
+          <button class="selection-explain" data-phone-proxy="selectionAskAi" type="button" title="Ask a question about this passage"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-6 4v-4H4V5a1 1 0 0 1 1-1z"/><path d="M8 9h8M8 12h5"/></svg><span>Ask AI</span></button>
+          <button class="selection-explain" type="button" data-phone-proxy="selectionCopy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg><span>Copy text</span></button>
           <button class="selection-explain" type="button" id="selectionPhoneMore" aria-expanded="false" aria-controls="selectionSecondary"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18" cy="12" r="1.2"/></svg><span>More</span></button>
         </div>
         <div class="selection-actions" role="group" aria-label="Selected passage action">
@@ -692,9 +693,10 @@
         </div>
         <div class="selection-context hidden" id="selectionContext"><span class="selection-context-copy" id="selectionContextText"></span></div>
         <div class="selection-secondary" id="selectionSecondary" role="group" aria-label="More for this passage">
-          <button class="selection-explain" id="selectionExplain" type="button" aria-label="Define: look up a word or short phrase" title="Look up a word or short phrase"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg><span>Define</span></button>
-          <button class="selection-explain" id="selectionMeaning" type="button" aria-label="What does this mean? Explain the passage in plain words" title="Explain this passage in plain words (AI)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.6"/><path d="M12 17h.01"/></svg><span>What does it mean?</span></button>
-          <button class="selection-explain" id="selectionCopy" type="button" aria-label="Copy the selected text" title="Copy the text"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg><span>Copy</span></button>
+          <button class="selection-explain" id="selectionExplain" type="button" aria-label="Look up term" title="Find a definition for the selected words"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg><span>Look up term</span></button>
+          <button class="selection-explain" id="selectionMeaning" type="button" aria-label="Explain passage" title="Explain this passage in plain words (AI)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.6"/><path d="M12 17h.01"/></svg><span>Explain passage</span></button>
+          <button class="selection-explain" id="selectionAskAi" type="button" title="Ask a question about this passage"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-6 4v-4H4V5a1 1 0 0 1 1-1z"/><path d="M8 9h8M8 12h5"/></svg><span>Ask AI</span></button>
+          <button class="selection-explain" id="selectionCopy" type="button" aria-label="Copy text" title="Copy the selected words"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg><span>Copy text</span></button>
           <button class="selection-explain" id="selectionSaveExcerpt" type="button" aria-label="Save to Clips: keep this passage in the notebook's Clips tab" title="Keep this passage in the notebook's Clips tab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v16l-5-3.5L7 20z"/></svg><span>Save to Clips</span></button>
           <button class="selection-explain" id="selectionToWorkspace" type="button" draggable="true" aria-label="Place this passage in the workspace" title="Tap to place, or drag this passage into the workspace"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 10v10"/></svg><span>To workspace</span></button>
           <button class="selection-explain" id="selectionParkQuestion" type="button" aria-label="Park a question about this passage to come back to" title="Park a question to come back to"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10H10l-5 4z"/><path d="M12 8.2v3"/><path d="M12 13.2h.01"/></svg><span>Park question</span></button>
@@ -718,7 +720,7 @@
           <div class="selection-ai-head"><button class="text-button" id="selectionAiBack" type="button">← Note</button><button class="text-button" id="selectionAiNew" type="button">+ New thread</button></div>
           <div class="selection-ai-note"><span>Your note</span><p id="selectionAiNoteText"></p></div>
           <div class="selection-ai-thread" id="selectionAiThread" aria-live="polite"></div>
-          <div class="selection-ai-row"><textarea id="selectionAiQuestion" rows="1" placeholder="Ask about this note and passage…" title="Enter sends · Shift+Enter for a new line"></textarea><button class="button" id="selectionAiSend" type="button">Ask</button></div>
+          <div class="selection-ai-row"><textarea id="selectionAiQuestion" rows="1" aria-label="Your question" placeholder="Ask about this passage…" title="Enter sends · Shift+Enter for a new line"></textarea><button class="button" id="selectionAiSend" type="button">Ask</button></div>
           <span class="selection-ai-status" id="selectionAiStatus" role="status"></span>
           <div class="task-progress compact hidden" id="selectionAiProgress" role="progressbar" aria-label="AI response progress" aria-valuemin="0" aria-valuemax="100"><i></i></div>
         </div>
@@ -737,7 +739,7 @@
             <span class="lookup-source hidden" id="lookupSource"></span>
             <p class="lookup-definition loading" id="lookupDefinition" role="status" aria-live="polite">Finding a useful explanation and image.</p>
             <ul class="lookup-research hidden" id="lookupResearchLines" aria-live="polite"></ul>
-            <div class="lookup-links"><a class="hidden" id="lookupArticle" href="#" target="_blank" rel="noopener noreferrer">Wikipedia article ↗</a><a class="hidden" id="lookupImageSource" href="#" target="_blank" rel="noopener noreferrer">Image source ↗</a><button class="text-button hidden" id="lookupResearchSend" type="button">Send</button><button class="text-button hidden" id="lookupResearchKeep" type="button">Keep in Clips</button><button class="text-button hidden" id="lookupResearchProfile" type="button">Edit profile</button><button class="text-button hidden" id="lookupAiSetup" type="button">Set up AI →</button><button class="text-button hidden" id="lookupRetry" type="button">Not this? Look it up again</button></div>
+            <div class="lookup-links"><a class="hidden" id="lookupArticle" href="#" target="_blank" rel="noopener noreferrer">Read source ↗</a><a class="hidden" id="lookupImageSource" href="#" target="_blank" rel="noopener noreferrer">Image source ↗</a><button class="text-button hidden" id="lookupResearchSend" type="button">Send</button><button class="text-button hidden" id="lookupResearchKeep" type="button">Keep in Clips</button><button class="text-button hidden" id="lookupResearchProfile" type="button">Edit profile</button><button class="text-button hidden" id="lookupAiSetup" type="button">Set up AI →</button><button class="text-button hidden" id="lookupRetry" type="button">Not this? Look it up again</button></div>
           </div>
         </aside>
       </aside>
@@ -1286,25 +1288,25 @@
       if(!hadController||reloading)return;
       refresh();
     });
-    navigator.serviceWorker.register('/reading-sw.js?v=260',{updateViaCache:'none'}).then(function(registration){return registration.update();}).catch(function(){});
+    navigator.serviceWorker.register('/reading-sw.js?v=261',{updateViaCache:'none'}).then(function(registration){return registration.update();}).catch(function(){});
   })();
 </script>
-<script src="/reading-ink.js?v=260" defer></script>
-<script src="/reading-stickies.js?v=260" defer></script>
-<script src="/reading-keeps.js?v=260" defer></script>
-<script src="/reading-excerpts.js?v=260" defer></script>
-<script src="/reading-excerpts-view.js?v=260" defer></script>
-<script src="/reading-lists.js?v=260" defer></script>
-<script src="/reading-shelves.js?v=260" defer></script>
-<script src="/reading-lists-view.js?v=260" defer></script>
-<script src="/reading-voice.js?v=260" defer></script>
-<script src="/reading-workspace.js?v=260" defer></script>
-<script src="/reading-workspace-viewport.js?v=260" defer></script>
-<script src="/reading-workspace-view.js?v=260" defer></script>
-<script src="/reading-workspace-pdf.js?v=260" defer></script>
-<script src="/reading-folds.js?v=260" defer></script>
-<script src="/reading-pdf-projection.js?v=260" defer></script>
-<script src="/reading-fold-view.js?v=260" defer></script>
-<script src="/reading.js?v=260" defer></script>
+<script src="/reading-ink.js?v=261" defer></script>
+<script src="/reading-stickies.js?v=261" defer></script>
+<script src="/reading-keeps.js?v=261" defer></script>
+<script src="/reading-excerpts.js?v=261" defer></script>
+<script src="/reading-excerpts-view.js?v=261" defer></script>
+<script src="/reading-lists.js?v=261" defer></script>
+<script src="/reading-shelves.js?v=261" defer></script>
+<script src="/reading-lists-view.js?v=261" defer></script>
+<script src="/reading-voice.js?v=261" defer></script>
+<script src="/reading-workspace.js?v=261" defer></script>
+<script src="/reading-workspace-viewport.js?v=261" defer></script>
+<script src="/reading-workspace-view.js?v=261" defer></script>
+<script src="/reading-workspace-pdf.js?v=261" defer></script>
+<script src="/reading-folds.js?v=261" defer></script>
+<script src="/reading-pdf-projection.js?v=261" defer></script>
+<script src="/reading-fold-view.js?v=261" defer></script>
+<script src="/reading.js?v=261" defer></script>
 </body>
 </html>

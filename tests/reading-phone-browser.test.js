@@ -73,7 +73,7 @@ async function wordPoint(page, word) {
     assert.equal(await page.evaluate(() => document.body.classList.contains('lookup-tapping')), false);
     console.log('PASS  Look up: typed term and tapped word; closing puts the card back');
 
-    // Selection: four buttons, the rest behind More.
+    // The phone row keeps the common selection actions within a thumb tap.
     await page.evaluate(() => { const o = [...document.querySelectorAll('#textDocument .original')].find(n => n.textContent.includes('Quantifying'));
       const b = o.getBoundingClientRect(); o.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', clientX: b.left + 3, clientY: b.top + 8 }));
       const r = document.createRange(); r.setStart(o.firstChild, 0); r.setEnd(o.firstChild, 11); const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.dispatchEvent(new Event('selectionchange'));
@@ -81,14 +81,17 @@ async function wordPoint(page, word) {
     await page.waitForFunction(() => !document.getElementById('selectionCard').classList.contains('hidden'));
     const shown = () => page.evaluate(() => ['selectionPhoneRow', 'selectionHighlight', 'selectionAddNote', 'selectionMeaning', 'selectionToWorkspace', 'selectionCreateHighlight'].filter(id => document.getElementById(id).offsetParent));
     assert.deepEqual(await shown(), ['selectionPhoneRow']);
-    assert.deepEqual(await page.locator('#selectionPhoneRow button span').allTextContents(), ['Define', 'Highlight', 'Copy', 'More']);
+    assert.deepEqual(await page.locator('#selectionPhoneRow button span').allTextContents(), ['Look up term', 'Highlight', 'Ask AI', 'Copy text', 'More']);
+    await page.locator('#selectionPhoneRow [data-phone-proxy="selectionAskAi"]').click();
+    await page.locator('#selectionAiQuestion').waitFor({ state: 'visible' });
+    await page.locator('#selectionAiBack').click();
     await page.locator('#selectionPhoneMore').click();
     assert.deepEqual(await shown(), ['selectionPhoneRow', 'selectionAddNote', 'selectionMeaning', 'selectionCreateHighlight'], 'More shows note, explain and colours; no Workspace');
     assert.equal(await page.locator('#selectionPhoneMore').getAttribute('aria-expanded'), 'true');
     await page.locator('#selectionPhoneRow [data-phone-proxy="selectionHighlight"]').click();
     await page.waitForFunction(() => document.querySelector('#textDocument mark, #textDocument [data-hl-id]'));
     await page.evaluate(() => document.getElementById('selectionClose').click());
-    console.log('PASS  selection card: Define, Highlight, Copy, More');
+    console.log('PASS  phone selection actions and direct passage chat');
 
     // Listen from the bar; More holds the reading guide.
     await page.locator('#zenPhoneListen').click();

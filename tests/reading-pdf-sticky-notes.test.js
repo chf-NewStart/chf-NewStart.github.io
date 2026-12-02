@@ -28,6 +28,7 @@ const NEW_MERGE = [
   section(readerSource, '  function normalize(ch,options){', '\n  var pendingDuplicateStorage'),
   section(readerSource, '  function mergePdfInk(', '\n  function pdfInkStamp('),
   section(readerSource, '  function mergeDuplicateRecord(', '\n  function canonicalPaper('),
+  section(readerSource, '  var typedNoteWriter;', '  function mergeTags('),
   section(readerSource, '  var STAMPED_FIELDS=', '\n  // Typing saves once'),
   section(readerSource, '  function mergeState(inc){', '\n  var syncDecryptBlocked')
 ].join('\n');

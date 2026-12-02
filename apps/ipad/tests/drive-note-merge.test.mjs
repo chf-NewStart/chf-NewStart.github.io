@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 
 const reader = readFileSync(new URL('../../../reading.js', import.meta.url), 'utf8');
-const helpers = reader.slice(reader.indexOf('  var typedNoteWriter;'), reader.indexOf('  function mergeHighlightMap('));
+const helpers = reader.slice(reader.indexOf('  var typedNoteWriter;'), reader.indexOf('  function mergeTags('));
 const mergeState = reader.slice(reader.indexOf('  function mergeState(inc)'), reader.indexOf('  var syncDecryptBlocked'));
 const copy = value => JSON.parse(JSON.stringify(value));
 const paper = () => ({id:'example',kind:'text',updatedAt:10,notes:{},readerNotes:{},pageNotes:{}});

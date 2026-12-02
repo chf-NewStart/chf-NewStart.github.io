@@ -79,7 +79,7 @@ function check(name, ok, extra) {
   check('a malformed synced value is ignored', api.normalizeResearchProfile('text') === null && api.normalizeResearchProfile([1]) === null && api.newerResearchProfile({ question: 'here', updatedAt: 3 }, { question: 7, updatedAt: 'soon' }) === null);
   const payloads = src.match(/readingLists:(?:state|snapshot)\.readingLists,researchProfile:(?:state|snapshot)\.researchProfile/g) || [];
   check('the profile rides in all three sync payloads (GitHub encrypted file, Drive, iCloud)', payloads.length === 3, payloads.length);
-  const others = ['  async function explainSelection(', '  async function aiGlossaryEntry(', '  function askSelectionNote(', '  async function askAi(', '  function useSelectionForAi('].map(name => { const at = src.indexOf(name); return at < 0 ? '' : src.slice(at, src.indexOf('\n  }\n', at)); });
+  const others = ['  async function explainSelection(', '  async function askSelectionAi(', '  function askSelectionNote(', '  async function askAi(', '  function useSelectionForAi('].map(name => { const at = src.indexOf(name); return at < 0 ? '' : src.slice(at, src.indexOf('\n  }\n', at)); });
   check('no other AI action reads the profile', others.every(body => body && !/researchProfile|RESEARCH/.test(body)), others.map(body => body.length));
 }
 
@@ -307,7 +307,7 @@ const lines = page => page.evaluate(() => [...document.querySelectorAll('#lookup
       await page.goto(origin + '/reading.html', { waitUntil: 'load' });
       await page.waitForFunction(() => document.body.classList.contains('phone-ui') && document.querySelectorAll('#textDocument .original').length === 4);
       await selectIn(page, 1, 0, 40, true);
-      check('the phone row stays Define, Highlight, Copy, More', JSON.stringify(await page.locator('#selectionPhoneRow button span').allTextContents()) === JSON.stringify(['Define', 'Highlight', 'Copy', 'More']) && !(await page.locator('#selectionResearch').isVisible()));
+      check('the phone row offers lookup, highlighting, chat, copying and More', JSON.stringify(await page.locator('#selectionPhoneRow button span').allTextContents()) === JSON.stringify(['Look up term', 'Highlight', 'Ask AI', 'Copy text', 'More']) && !(await page.locator('#selectionResearch').isVisible()));
       await page.click('#selectionPhoneMore');
       const phone = await page.evaluate(() => {
         const box = id => document.getElementById(id).getBoundingClientRect(), shown = [...document.querySelectorAll('#selectionSecondary > button')].filter(b => b.offsetParent).map(b => b.id);

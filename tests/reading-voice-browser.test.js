@@ -169,10 +169,14 @@ async function select(page, text) {
     if (name === 'chromium') assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'Sinks pull sugar');
     console.log('PASS  Copy');
 
-    // A sentence goes to "What does this mean?", from the button or from Define.
+    // Long selections keep reference lookup and AI explanation separate.
     const sentence = 'Quantifying the joint impact of sink strength and phloem loading on carbon export to sinks requires a model that couples both.';
     await select(page, sentence);
     await page.locator('#selectionExplain').click();
+    await page.locator('#lookupCard').waitFor({ state: 'visible' });
+    assert.equal(asked.length, 0, 'reference lookup never sends a passage to AI');
+    await page.locator('#lookupClose').click();
+    await page.locator('#selectionMeaning').click();
     await page.waitForFunction(() => /link how strongly fruit pull sugar/.test(document.getElementById('lookupDefinition').textContent), null, { timeout: 8000 }).catch(async error => {
       console.error('lookup:', await page.evaluate(() => [document.getElementById('lookupTitle').textContent, document.getElementById('lookupDefinition').textContent, document.getElementById('lookupCard').className]), 'asked:', asked.length);
       throw error;
@@ -188,7 +192,7 @@ async function select(page, text) {
     await page.locator('#selectionMeaning').click();
     await page.waitForFunction(() => document.getElementById('lookupTitle').textContent === 'What it means' && /link how strongly/.test(document.getElementById('lookupDefinition').textContent));
     assert.equal(asked.length, 2);
-    console.log('PASS  What does this mean? (button, and Define on a sentence)');
+    console.log('PASS  explicit explanation of a passage and a shorter phrase');
 
     // Leaving the paper stops reading aloud.
     await page.locator('#lookupClose').click();

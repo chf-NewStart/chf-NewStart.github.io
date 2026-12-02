@@ -15,7 +15,13 @@ function harness(pages, wiktionary = {}, articles = {}) {
   const queries = [];
   const context = vm.createContext({
     lookupJson: async (base, params) => {
-      if (params.titles) { queries.push('title:' + params.titles); return { query: { pages: [articles[params.titles] || { title: params.titles, missing: true }] } }; }
+      if (params.titles) {
+        const title = params.titles;
+        const article = articles[title] || { title, missing: true };
+        const redirects = article.redirectFrom ? [{ from: article.redirectFrom, to: article.title }] : [];
+        queries.push('title:' + title);
+        return { query: { pages: [article], redirects } };
+      }
       queries.push(params.gsrsearch); return { query: { pages: pages(params.gsrsearch) } };
     },
     fetch: async url => {
@@ -25,25 +31,31 @@ function harness(pages, wiktionary = {}, articles = {}) {
     },
     DOMParser: class { parseFromString(html) { return { querySelectorAll: () => [], body: { textContent: String(html).replace(/<[^>]+>/g, '') } }; } }
   });
-  vm.runInContext(section('  /* Words of one or two letters', '  async function commonsImage('), context);
+  vm.runInContext(section('  function lookupTitleKey(', '  function lookupPaperContext('), context);
   return { context, queries };
 }
 const page = (title, extract, index) => ({ title, extract, index, fullurl: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(title) });
 
-test('abbreviations and symbols count as words that must match', () => {
-  const { context } = harness(() => []);
-  assert.deepEqual([...context.lookupTokens('Solution EC')], ['solution', 'ec']);
-  assert.deepEqual([...context.lookupTokens('pH of the feed')], ['ph', 'the', 'feed']);
-  assert.deepEqual([...context.lookupTokens('K uptake in roots')], ['k', 'uptake', 'roots']);
-  assert.deepEqual([...context.lookupTokens('A model of N2 fixation')], ['model', 'n2', 'fixation']);
+test('a member of a clade cannot define the selected clade, even if its introduction mentions it', async () => {
+  const { context, queries } = harness(() => [page('Boraginales', 'The order Boraginales belongs to the asterid clade.', 1)]);
+  assert.equal(await context.definitionEntry('asterid clade'), null);
+  assert.equal(queries.includes('asterid clade'), false, 'no full-text search for arbitrary mentions');
 });
-
-test('an article that ignores the abbreviation is not offered as the definition', async () => {
-  const { context } = harness(() => [
-    page('Ammonia solution', 'Ammonia solution is a solution of ammonia in water.', 1),
-    page('Saline (medicine)', 'Saline is a mixture of sodium chloride in water.', 2)
-  ]);
-  assert.equal(await context.wikipediaEntry('Solution EC'), null);
+test('a named clade resolves to its own plural article', async () => {
+  const { context } = harness(() => [], {}, {
+    asterid: { ...page('Asterids', 'The asterids are a clade of flowering plants.', 1), redirectFrom: 'asterid' }
+  });
+  assert.equal((await context.definitionEntry('asterid clade')).title, 'Asterids');
+});
+test('an article about a similarly named subject is rejected as a clade', async () => {
+  const { context } = harness(() => [], {}, {
+    asterid: page('Asterid', 'Asterid is a board game about the asterid clade.', 1)
+  });
+  assert.equal(await context.definitionEntry('asterid clade'), null);
+});
+test('a missing exact abbreviation cannot lead to a similarly named concept', async () => {
+  const { context } = harness(() => [page('Ammonia solution', 'A solution of ammonia.', 1)]);
+  assert.equal(await context.definitionEntry('Solution EC'), null);
 });
 
 test('the paper\'s own spelling of an abbreviation is found and used', () => {
@@ -61,14 +73,11 @@ test('the paper\'s own spelling of an abbreviation is found and used', () => {
   assert.equal(context.lookupExpansion('Solution EC', { kind: 'pdf', pageTexts: ['no definition here'] }), null);
 });
 
-test('a matching article is still found once the abbreviation is spelled out', async () => {
-  const { context, queries } = harness(query => query === 'electrical conductivity'
-    ? [page('Electrical resistivity and conductivity', 'Electrical conductivity is the reciprocal of electrical resistivity.', 1)]
-    : [page('Ammonia solution', 'Ammonia solution is a solution of ammonia in water.', 1)]);
-  assert.equal(await context.wikipediaEntry('Solution electrical conductivity'), null);
-  const found = await context.wikipediaEntry('electrical conductivity');
-  assert.equal(found.title, 'Electrical resistivity and conductivity');
-  assert.deepEqual(queries, ['Solution electrical conductivity', 'electrical conductivity']);
+test('an expanded abbreviation can resolve through an exact title redirect', async () => {
+  const { context } = harness(() => [], {}, {
+    'electrical conductivity': { ...page('Electrical resistivity and conductivity', 'Electrical conductivity is the reciprocal of electrical resistivity.', 1), redirectFrom: 'electrical conductivity' }
+  });
+  assert.equal((await context.definitionEntry('electrical conductivity')).title, 'Electrical resistivity and conductivity');
 });
 
 test('Define reads a PDF-only paper before resolving an abbreviation', async () => {
@@ -96,25 +105,21 @@ test('Define reads a PDF-only paper before resolving an abbreviation', async () 
   await context.loadLookup('Solution EC', 1, 'Table 5');
   assert.equal(builds, 1, 'PDF text is completed before checking the paper for EC');
   assert.equal(shown?.expansion?.full, 'electrical conductivity');
-  assert.equal(shown?.title, 'Electrical conductivity meter');
-  assert.deepEqual(queries, ['Solution electrical conductivity', 'title:electrical conductivity', 'electrical conductivity']);
+  assert.equal(shown?.source, 'paper');
+  assert.notEqual(shown?.title, 'Electrical conductivity meter');
+  assert.ok(queries.includes('title:electrical conductivity'));
 });
 
-test('answers saved before the fix are kept unless a short word could have been dropped', () => {
+test('only a verified result saved for the same term can be reused', () => {
   const { context } = harness(() => []);
-  const old = { title: 'Alpha definition', source: 'wikipedia' };
-  assert.equal(context.savedLookupTrusted('alpha', old), true, 'nothing was dropped from "alpha"');
-  assert.equal(context.savedLookupTrusted('alpha', { title: 'Alpha definition', source: 'wikipedia', lookupV: 2 }), true, 'saved answers are kept (v213); "Look it up again" refreshes one');
-  assert.equal(context.savedLookupTrusted('beta gamma', old), true);
-  assert.equal(context.savedLookupTrusted('Solution EC', { title: 'Ammonia solution', source: 'wikipedia' }), false, '"EC" was dropped before');
-  assert.equal(context.savedLookupTrusted('Solution EC', { title: 'Electrical conductivity meter', source: 'wikipedia', lookupV: 2 }), true);
-  assert.equal(context.savedLookupTrusted('pH', { title: 'Acidity', source: 'ai' }), true, 'an AI explanation read the paper itself');
-  assert.equal(context.savedLookupTrusted('alpha', null), false);
+  assert.equal(context.savedLookupTrusted('alpha', { title: 'Alpha', source: 'wikipedia', selectedTerm: 'alpha', lookupV: 4 }), true);
+  for (const lookupV of [1, 2, 3]) {
+    const wrong = { title: 'Boraginales', extract: 'An order of plants in the asterid clade.', source: 'wikipedia', lookupV };
+    assert.equal(context.savedLookupTrusted('asterid clade', wrong), false);
+    assert.equal(context.savedLookupTrusted('Solution EC', { title: 'Electrical conductivity meter', source: 'wikipedia', lookupV }), false);
+  }
 });
 
-/* Houfu, Oct 2026: selecting "angiosperm" answered with the Angiosperm Phylogeny Group (a
-   group of botanists). One word is a dictionary question: Wiktionary first, then the
-   article the word names (following redirects), then a search ranked by Wikipedia. */
 const sense = (pos, html) => ({ en: [{ partOfSpeech: pos, definitions: [{ definition: html }] }] });
 test('one word gets its dictionary sense from Wiktionary', async () => {
   const { context, queries } = harness(() => [], { angiosperm: sense('Noun', 'Any <a href="/wiki/plant">plant</a> of the clade Angiospermae, having seeds enclosed in an ovary.') });
@@ -131,23 +136,15 @@ test('a plural follows "plural of" to its word once', async () => {
   });
   const found = await context.definitionEntry('Angiosperms');
   assert.equal(found.title, 'angiosperm');
-  assert.deepEqual([...queries], ['wiktionary:angiosperms', 'wiktionary:Angiosperms', 'wiktionary:angiosperm']);
+  assert.deepEqual([...queries], ['wiktionary:Angiosperms', 'wiktionary:angiosperms', 'wiktionary:angiosperm']);
 });
 test('without a dictionary entry the article the word names is used, through its redirect', async () => {
-  const { context } = harness(() => [], {}, { angiosperm: { title: 'Flowering plant', extract: 'Flowering plants form the clade Angiospermae.', fullurl: 'https://en.wikipedia.org/wiki/Flowering_plant' } });
+  const { context } = harness(() => [], {}, { angiosperm: { redirectFrom: 'angiosperm', title: 'Flowering plant', extract: 'Flowering plants form the clade Angiospermae.', fullurl: 'https://en.wikipedia.org/wiki/Flowering_plant' } });
   assert.equal((await context.definitionEntry('angiosperm')).title, 'Flowering plant');
 });
-test('a disambiguation page is not a definition', async () => {
-  const { context } = harness(() => [page('Flowering plant', 'Flowering plants form the clade Angiospermae.', 1)], {}, { angiosperm: { title: 'Angiosperm (disambiguation)', extract: 'Angiosperm may refer to:', pageprops: { disambiguation: '' } } });
-  assert.equal((await context.definitionEntry('angiosperm')).title, 'Flowering plant');
-});
-test('for one word the search keeps Wikipedia\'s own order instead of a longer title that contains it', async () => {
-  const { context } = harness(() => [
-    page('Flowering plant', 'Flowering plants are plants that bear flowers and fruits, and form the clade Angiospermae.', 1),
-    page('Basal angiosperms', 'The basal angiosperms are the flowering plants which diverged first.', 2),
-    page('Angiosperm Phylogeny Group', 'The Angiosperm Phylogeny Group is an informal international group of systematic botanists.', 3)
-  ]);
-  assert.equal((await context.wikipediaEntry('angiosperm')).title, 'Flowering plant');
+test('disambiguation and an unrelated article mentioning the term are both declined', async () => {
+  const { context } = harness(() => [page('Angiosperm Phylogeny Group', 'A group that studies flowering plants.', 1)], {}, { angiosperm: { title: 'Angiosperm', extract: 'Angiosperm may refer to:', pageprops: { disambiguation: '' } } });
+  assert.equal(await context.definitionEntry('angiosperm'), null);
 });
 test('abbreviations never go to the dictionary', async () => {
   const { context, queries } = harness(() => [], {}, { EC: { title: 'EC', extract: 'EC may refer to:', pageprops: { disambiguation: '' } } });
@@ -155,12 +152,12 @@ test('abbreviations never go to the dictionary', async () => {
   assert.equal(queries.some(query => query.startsWith('wiktionary:')), false);
 });
 
-test('"Look it up again" replaces a saved search hit; offline the saved answer stays', async () => {
+test('"Look it up again" replaces an unsafe saved search hit; offline the hit is never shown', async () => {
   const saved = { title: 'Angiosperm Phylogeny Group', extract: 'An informal group of botanists.', source: 'wikipedia', lookupV: 2, imageChecked: true };
-  async function run(fresh, offline) {
+  async function run(fresh, offline, cache = saved) {
     const { context } = harness(() => [], { angiosperm: sense('Noun', 'Any plant of the clade Angiospermae.') });
     if (offline) context.fetch = async () => { throw new TypeError('Failed to fetch'); };
-    const ch = { id: 'paper', kind: 'text', termLookups: { angiosperm: saved } };
+    const ch = { id: 'paper', kind: 'text', termLookups: { angiosperm: cache } };
     let shown = null, remembered = null;
     Object.assign(context, {
       currentId: 'paper', pdfDoc: null, lookupSerial: 1, lookupCache: Object.create(null), lastLookup: null,
@@ -169,15 +166,23 @@ test('"Look it up again" replaces a saved search hit; offline the saved answer s
       commonsImage: async () => null, hasAiRoute: () => false, showLookupProblem: () => {},
       byId: () => ({ classList: { remove() {}, add() {} } })
     });
-    vm.runInContext(section('  async function loadLookup(', '  /* A saved answer that is not'), context);
+    vm.runInContext(section('  async function loadLookup(', '  var lastLookup='), context);
     await context.loadLookup('angiosperm', 1, '', fresh);
     return { shown, remembered };
   }
-  assert.equal((await run(false)).shown.title, 'Angiosperm Phylogeny Group', 'a saved answer is used without asking again');
+  assert.equal((await run(false)).shown.title, 'angiosperm', 'the obsolete wrong answer is refreshed automatically');
   const again = await run(true);
   assert.equal(again.shown.source, 'wiktionary');
   assert.equal(again.remembered.source, 'wiktionary', 'the new answer replaces the saved one');
   const offline = await run(true, true);
-  assert.equal(offline.shown.title, 'Angiosperm Phylogeny Group', 'offline the saved answer still shows');
+  assert.equal(offline.shown, null, 'offline the unrelated saved answer is suppressed');
   assert.equal(offline.remembered, null, 'and is not re-saved as if confirmed');
+  for (const source of ['wikipedia', 'wiktionary']) {
+    const exact = { ...saved, source, title: 'Angiosperm', extract: 'A flowering plant.', image: 'https://example.invalid/unrelated.jpg' };
+    for (const fresh of [false, true]) {
+      const prior = await run(fresh, true, exact);
+      assert.equal(prior.shown.extract, exact.extract, source + ' exact definition remains visible offline');
+      assert.ok(!prior.shown.image, 'an old illustration chosen by full-text search cannot be reused');
+    }
+  }
 });

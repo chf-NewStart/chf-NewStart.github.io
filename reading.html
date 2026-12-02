@@ -36,9 +36,9 @@
   <meta name="apple-mobile-web-app-title" content="Phloem">
   <link rel="preload" href="/fonts/houfu-hand.woff2" as="font" type="font/woff2" crossorigin>
   <meta name="theme-color" content="#f3f0e8">
-  <link rel="stylesheet" href="/reading.css?v=262">
-  <link rel="stylesheet" href="/reading-fold.css?v=262">
-  <link rel="stylesheet" href="/reading-workspace.css?v=262">
+  <link rel="stylesheet" href="/reading.css?v=263">
+  <link rel="stylesheet" href="/reading-fold.css?v=263">
+  <link rel="stylesheet" href="/reading-workspace.css?v=263">
 </head>
 <body class="library-view">
   <header class="masthead">
@@ -696,11 +696,11 @@
           <button class="selection-explain" id="selectionExplain" type="button" aria-label="Look up term" title="Find a definition for the selected words"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg><span>Look up term</span></button>
           <button class="selection-explain" id="selectionMeaning" type="button" aria-label="Explain passage" title="Explain this passage in plain words (AI)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.6"/><path d="M12 17h.01"/></svg><span>Explain passage</span></button>
           <button class="selection-explain" id="selectionAskAi" type="button" title="Ask a question about this passage"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-6 4v-4H4V5a1 1 0 0 1 1-1z"/><path d="M8 9h8M8 12h5"/></svg><span>Ask AI</span></button>
+          <button class="selection-explain" id="selectionResearch" type="button" aria-label="For my research: how this passage relates to your own work" title="How this passage relates to your research profile (AI)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/></svg><span>For my research</span></button>
           <button class="selection-explain" id="selectionCopy" type="button" aria-label="Copy text" title="Copy the selected words"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg><span>Copy text</span></button>
           <button class="selection-explain" id="selectionSaveExcerpt" type="button" aria-label="Save to Clips: keep this passage in the notebook's Clips tab" title="Keep this passage in the notebook's Clips tab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v16l-5-3.5L7 20z"/></svg><span>Save to Clips</span></button>
           <button class="selection-explain" id="selectionToWorkspace" type="button" draggable="true" aria-label="Place this passage in the workspace" title="Tap to place, or drag this passage into the workspace"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 10v10"/></svg><span>To workspace</span></button>
           <button class="selection-explain" id="selectionParkQuestion" type="button" aria-label="Park a question about this passage to come back to" title="Park a question to come back to"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10H10l-5 4z"/><path d="M12 8.2v3"/><path d="M12 13.2h.01"/></svg><span>Park question</span></button>
-          <button class="selection-explain selection-research" id="selectionResearch" type="button" aria-label="For my research: how this passage relates to your own work" title="How this passage relates to your research profile (AI)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/></svg><span>For my research</span></button>
         </div>
         <div class="selection-saved-tools hidden" id="selectionSavedTools">
           <div class="selection-saved-colors" role="group" aria-label="Highlight color">
@@ -1288,25 +1288,25 @@
       if(!hadController||reloading)return;
       refresh();
     });
-    navigator.serviceWorker.register('/reading-sw.js?v=262',{updateViaCache:'none'}).then(function(registration){return registration.update();}).catch(function(){});
+    navigator.serviceWorker.register('/reading-sw.js?v=263',{updateViaCache:'none'}).then(function(registration){return registration.update();}).catch(function(){});
   })();
 </script>
-<script src="/reading-ink.js?v=262" defer></script>
-<script src="/reading-stickies.js?v=262" defer></script>
-<script src="/reading-keeps.js?v=262" defer></script>
-<script src="/reading-excerpts.js?v=262" defer></script>
-<script src="/reading-excerpts-view.js?v=262" defer></script>
-<script src="/reading-lists.js?v=262" defer></script>
-<script src="/reading-shelves.js?v=262" defer></script>
-<script src="/reading-lists-view.js?v=262" defer></script>
-<script src="/reading-voice.js?v=262" defer></script>
-<script src="/reading-workspace.js?v=262" defer></script>
-<script src="/reading-workspace-viewport.js?v=262" defer></script>
-<script src="/reading-workspace-view.js?v=262" defer></script>
-<script src="/reading-workspace-pdf.js?v=262" defer></script>
-<script src="/reading-folds.js?v=262" defer></script>
-<script src="/reading-pdf-projection.js?v=262" defer></script>
-<script src="/reading-fold-view.js?v=262" defer></script>
-<script src="/reading.js?v=262" defer></script>
+<script src="/reading-ink.js?v=263" defer></script>
+<script src="/reading-stickies.js?v=263" defer></script>
+<script src="/reading-keeps.js?v=263" defer></script>
+<script src="/reading-excerpts.js?v=263" defer></script>
+<script src="/reading-excerpts-view.js?v=263" defer></script>
+<script src="/reading-lists.js?v=263" defer></script>
+<script src="/reading-shelves.js?v=263" defer></script>
+<script src="/reading-lists-view.js?v=263" defer></script>
+<script src="/reading-voice.js?v=263" defer></script>
+<script src="/reading-workspace.js?v=263" defer></script>
+<script src="/reading-workspace-viewport.js?v=263" defer></script>
+<script src="/reading-workspace-view.js?v=263" defer></script>
+<script src="/reading-workspace-pdf.js?v=263" defer></script>
+<script src="/reading-folds.js?v=263" defer></script>
+<script src="/reading-pdf-projection.js?v=263" defer></script>
+<script src="/reading-fold-view.js?v=263" defer></script>
+<script src="/reading.js?v=263" defer></script>
 </body>
 </html>

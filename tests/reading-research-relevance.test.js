@@ -434,7 +434,7 @@ const lines = page => page.evaluate(() => [...document.querySelectorAll('#lookup
       page.on('pageerror', error => errors.push(error.message));
       await page.addInitScript(seed(true), Object.assign({ withProfile: true }, args));
       await page.addInitScript(() => {
-        window.Capacitor = { isNativePlatform: () => true, Plugins: { PhloemAI: {
+        window.Capacitor = { isNativePlatform: () => true, isPluginAvailable: name => name === 'PhloemAI', Plugins: { PhloemAI: {
           status: async () => ({ providers: [], consentedProviders: [], consentVersion: 2, countryCode: 'CHN', storefrontKnown: true, cloudAIAllowed: false }),
           addListener: (event, listener) => { if (event === 'storefrontChanged') window.__storefront = listener; return Promise.resolve({ remove() {} }); }
         } } };

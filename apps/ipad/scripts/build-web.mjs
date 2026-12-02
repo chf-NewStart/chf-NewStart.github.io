@@ -24,6 +24,7 @@ export const readerFiles = Object.freeze([
   'vendor/tesseract/tesseract-core-simd-lstm.wasm.js',
   'vendor/tesseract/eng.traineddata.gz',
 ]);
+const sampleFolder = 'assets/phloem-sample';
 export const nativeFiles = Object.freeze(['environment.js', 'ipad.css', 'ipad.js']);
 
 function replaceOnce(source, expression, replacement, label, sourceName = 'reading.html') {
@@ -34,9 +35,14 @@ function replaceOnce(source, expression, replacement, label, sourceName = 'readi
   return source.replace(expression, replacement);
 }
 
-export function nativeHtml(source) {
+export function nativeHtml(source, platform = 'ipad') {
   let html = replaceOnce(source, /<head>/, '<head>\n  <script src="/native/environment.js"></script>', 'head opening');
   html = replaceOnce(html, /<\/head>/, '  <link rel="stylesheet" href="/native/ipad.css">\n</head>', 'head closing');
+  if (platform === 'mac') {
+    html = replaceOnce(html, /<\/head>/, '  <link rel="stylesheet" href="/native/mac.css">\n</head>', 'Mac reader stylesheet');
+  } else {
+    html = replaceOnce(html, / *<button [^>]*id="openSamplePaper"[^>]*>[^<]*<\/button>\n/, '', 'desktop sample paper button');
+  }
   // The app has no pinch to undo a page zoom (Capacitor turns it off), so nothing may zoom the page:
   // not a double tap, not a focused field with small type. The reader's own pinch is its own code.
   html = replaceOnce(html, /(<meta name="viewport" content="width=device-width, initial-scale=1), /, '$1, maximum-scale=1, ', 'viewport tag');
@@ -128,19 +134,26 @@ export async function appVersion(repoRoot = defaultRepoRoot) {
   }
 }
 
-export async function buildWeb({ repoRoot = defaultRepoRoot, outDir = path.join(repoRoot, 'apps/ipad/www') } = {}) {
+export async function buildWeb({ repoRoot = defaultRepoRoot, outDir = path.join(repoRoot, 'apps/ipad/www'), platform = 'ipad' } = {}) {
   repoRoot = path.resolve(repoRoot);
   outDir = path.resolve(outDir);
   if (outDir === repoRoot || repoRoot.startsWith(outDir + path.sep) || outDir === path.parse(outDir).root) {
     throw new Error('The web bundle output must not replace the source repository or its parent.');
   }
   const sourceHtml = await readFile(path.join(repoRoot, 'reading.html'), 'utf8');
-  const html = nativeHtml(sourceHtml);
+  const html = nativeHtml(sourceHtml, platform);
   const entries = await Promise.all(readerFiles.map(relative => requiredFile(repoRoot, relative)));
   for (const name of nativeFiles) {
     const entry = await requiredFile(repoRoot, `apps/ipad/native/${name}`);
     entry.destination = `native/${name}`;
     entries.push(entry);
+  }
+  if (platform === 'mac') {
+    const style = await requiredFile(repoRoot, 'apps/mac/reader.css');
+    entries.push({ ...style, destination: 'native/mac.css' });
+    for (const file of ['Lee-et-al-2020-tomato-detection.pdf', 'CREDIT.txt']) {
+      entries.push(await requiredFile(repoRoot, sampleFolder + '/' + file));
+    }
   }
   const licenses = await extraLicenseFiles(repoRoot);
   entries.push(...licenses);

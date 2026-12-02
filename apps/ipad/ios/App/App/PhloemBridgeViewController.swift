@@ -25,6 +25,9 @@ final class PhloemBridgeViewController: CAPBridgeViewController {
         webView?.configuration.userContentController.addUserScript(WKUserScript(
             source: "window.PHLOEM_DEVICE = \"\(PhloemDevice.name)\";",
             injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        #if targetEnvironment(macCatalyst)
+        bridge?.registerPluginInstance(MacDocumentOpen.shared)
+        #endif
         bridge?.registerPluginInstance(PhloemAIPlugin())
         bridge?.registerPluginInstance(PhloemCloudPlugin())
         bridge?.registerPluginInstance(PhloemGooglePlugin())

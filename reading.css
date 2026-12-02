@@ -36,6 +36,19 @@
       radial-gradient(ellipse at 84% -8%, rgba(255,214,104,.36), rgba(255,228,151,.12) 27%, transparent 49%),
       linear-gradient(118deg, transparent 0 46%, rgba(255,236,184,.11) 53%, transparent 64%);
       background-attachment: fixed; }
+    .library-cursor-light { display: none; }
+    @media (prefers-reduced-motion: no-preference) {
+      html:not([data-theme="dark"]) body.library-view.cursor-light-active {
+        isolation: isolate;
+        background-image: linear-gradient(118deg, transparent 0 46%, rgba(255,236,184,.11) 53%, transparent 64%);
+      }
+      html:not([data-theme="dark"]) .library-view.cursor-light-active > .library-cursor-light {
+        display: block; position: fixed; left: 0; top: 0; z-index: -1;
+        width: clamp(440px, 96vmax, 1500px); aspect-ratio: 1.3;
+        pointer-events: none; border-radius: 50%; will-change: transform;
+        background: radial-gradient(ellipse, rgba(255,214,104,.36), rgba(255,228,151,.15) 41%, transparent 71%);
+      }
+    }
     button, input, textarea { font: inherit; color: inherit; }
     button { cursor: pointer; }
     a { color: inherit; }
@@ -114,7 +127,7 @@
 
     .link-status { grid-column: 1 / -1; min-height: 0; color: var(--muted); font-size: .7rem; }
     .link-status:not(:empty) { padding: 1px 3px 2px; }
-    .command-bar { display: flex; gap: 10px; margin-bottom: 28px; transition: background .18s ease, outline-color .18s ease; }
+    .command-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 28px; transition: background .18s ease, outline-color .18s ease; }
     .command-bar.drag { border-radius: 10px; outline: 1px dashed var(--accent); outline-offset: 8px; background: var(--accent-soft); }
     .command-bar .button, .command-bar .soft-button { min-height: 40px; padding-inline: 12px; }
     .command-bar .primary { flex: 0 0 auto; justify-content: flex-start; font-size: .84rem; }
@@ -3202,3 +3215,18 @@ dialog.figure-viewer.zoomed .figure-viewer-stage { cursor: grab; }
   dialog.figure-viewer:has(.figure-viewer-caption.hidden) .figure-viewer-stage { grid-column: 1 / -1; }
 }
 
+
+/* Desktop toolbar controls need a readable glyph as well as a pointer target. */
+@media (min-width: 721px) {
+  .masthead .head-actions .icon-btn {
+    width: 44px;
+    min-height: 44px;
+    flex: 0 0 44px;
+    font-size: 1.35rem;
+    line-height: 1;
+  }
+  .masthead #themeBtn { font-size: 1.4rem; }
+  .masthead .night-light-shortcut svg { width: 23px; height: 23px; }
+  .masthead .paper-appearance-swatch { width: 17px; height: 21px; }
+}
+#libraryDriveBtn[hidden] { display: none; }

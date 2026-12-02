@@ -1,0 +1,10 @@
+Artificial Intelligence Approach for Tomato Detection and Mass Estimation in Precision Agriculture
+Jaesu Lee, Haseeb Nazki, Jeonghyun Baek, Youngsin Hong and Meonghun Lee
+Sustainability, 2020, volume 12, article 9138
+https://doi.org/10.3390/su12219138
+
+© 2020 by the authors. Licensee MDPI, Basel, Switzerland.
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+Phloem includes the publisher’s unmodified PDF. The reader tools and example notes shown in screenshots are Phloem features.

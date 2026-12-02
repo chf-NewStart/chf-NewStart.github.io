@@ -27,11 +27,20 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         self.window = window
         window.makeKeyAndVisible()
 
+        #if targetEnvironment(macCatalyst)
+        MacDocumentOpen.shared.enqueue(connectionOptions.urlContexts.map(\.url))
+        #endif
         SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)
     }
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+        #if targetEnvironment(macCatalyst)
+        MacDocumentOpen.shared.enqueue(URLContexts.map(\.url))
+        let remaining = URLContexts.filter { !$0.url.isFileURL }
+        if !remaining.isEmpty { SceneDelegateProxy.shared.scene(scene, openURLContexts: remaining) }
+        #else
         SceneDelegateProxy.shared.scene(scene, openURLContexts: URLContexts)
+        #endif
     }
 
     func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {

@@ -1,0 +1,30 @@
+/* The native title bar carries the app name above this navigation row. */
+:root {
+  --mac-header-height: calc(52px + env(safe-area-inset-top));
+}
+
+.masthead .brand {
+  display: none;
+}
+
+html.phloem-native body:not(.zen) .masthead {
+  height: var(--mac-header-height);
+}
+
+html.phloem-native body:not(.reading):not(.zen) main {
+  min-height: calc(100dvh - var(--mac-header-height));
+}
+
+@media (min-width: 721px) {
+  html.phloem-native body.reading:not(.zen) .masthead {
+    height: var(--mac-header-height);
+  }
+
+  html.phloem-native body.reading:not(.zen) main {
+    min-height: calc(100dvh - var(--mac-header-height));
+  }
+
+  html.phloem-native body.reading:not(.zen) #readerPage {
+    height: calc(100dvh - var(--mac-header-height) - var(--kb-inset, 0px));
+  }
+}

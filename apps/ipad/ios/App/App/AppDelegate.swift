@@ -6,6 +6,30 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
     var window: UIWindow?
 
+    #if targetEnvironment(macCatalyst)
+    override func buildMenu(with builder: UIMenuBuilder) {
+        super.buildMenu(with: builder)
+        guard builder.system == .main else { return }
+        let open = UIKeyCommand(title: "Open…", action: #selector(openPhloemDocument(_:)),
+                                input: "o", modifierFlags: .command)
+        if builder.menu(for: .open) != nil {
+            builder.replaceChildren(ofMenu: .open) { items in
+                [open] + items.filter { item in
+                    guard let key = item as? UIKeyCommand else { return true }
+                    return key.input?.lowercased() != "o" || key.modifierFlags != .command
+                }
+            }
+        } else {
+            builder.insertChild(UIMenu(title: "", options: .displayInline, children: [open]),
+                                atStartOfMenu: .file)
+        }
+    }
+
+    @objc func openPhloemDocument(_ sender: UIKeyCommand) {
+        MacDocumentOpen.shared.presentPicker()
+    }
+    #endif
+
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         // Override point for customization after application launch.
         return true

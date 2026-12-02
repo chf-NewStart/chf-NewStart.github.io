@@ -6,7 +6,7 @@ import Security
 import StoreKit
 import UIKit
 
-/// Google Drive sign-in for the iPad app. Google refuses OAuth inside embedded web
+/// Google Drive sign-in for the native reader. Google refuses OAuth inside embedded web
 /// views, so the shared reader's Drive sync asks this plugin for an access token
 /// instead of loading Google's web sign-in. The flow is OAuth 2.0 for installed apps:
 /// authorization code with PKCE in ASWebAuthenticationSession, an iOS client ID (no
@@ -23,8 +23,7 @@ final class PhloemGooglePlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthentication
     ]
 
     private static let scope = "https://www.googleapis.com/auth/drive.appdata"
-    private static let keychainService = "com.houfu72.phloem.google"
-    private static let keychainAccount = "drive-refresh-token"
+    private let credentials = GoogleDriveCredentials(service: "com.houfu72.phloem.google", account: "drive-refresh-token")
     private static let installMarkerKey = "phloem.google.install-marker.v1"
     private static let mainlandChinaStorefront = "CHN"
 
@@ -32,12 +31,18 @@ final class PhloemGooglePlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthentication
 
     override func load() {
         super.load()
-        // Keychain items survive an uninstall; a fresh install starts signed out.
+        #if !targetEnvironment(macCatalyst)
+        // On iOS an uninstall removes the app container. Mac preferences can move independently of its Keychain.
         let defaults = UserDefaults.standard
         if !defaults.bool(forKey: Self.installMarkerKey) {
-            deleteRefreshToken()
-            defaults.set(true, forKey: Self.installMarkerKey)
+            do {
+                _ = try credentials.remove()
+                defaults.set(true, forKey: Self.installMarkerKey)
+            } catch {
+                // Protected storage can be unavailable before the first unlock.
+            }
         }
+        #endif
     }
 
     /// The iOS OAuth client ID from Info.plist (PhloemGoogleClientID). Empty means
@@ -58,12 +63,17 @@ final class PhloemGooglePlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthentication
         Task {
             let storefront = await Storefront.current
             let country = storefront?.countryCode.uppercased() ?? ""
-            call.resolve([
+            var result: [String: Any] = [
                 "configured": !clientID.isEmpty,
                 "regionAllowed": !country.isEmpty && country != Self.mainlandChinaStorefront,
-                "countryCode": country,
-                "signedIn": refreshToken() != nil
-            ])
+                "countryCode": country
+            ]
+            do {
+                result["signedIn"] = try credentials.read() != nil
+            } catch {
+                result["credentialUnavailable"] = true
+            }
+            call.resolve(result)
         }
     }
 
@@ -76,27 +86,32 @@ final class PhloemGooglePlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthentication
         let hint = call.getString("hint") ?? ""
         Task { [weak self] in
             guard let self else { return }
-            if let refresh = self.refreshToken() {
-                do {
-                    let token = try await self.refresh(refresh)
-                    call.resolve(token)
-                    return
-                } catch TokenError.revoked {
-                    self.deleteRefreshToken()
-                } catch {
-                    if !interactive {
+            do {
+                if let saved = try self.credentials.read() {
+                    do {
+                        let token = try await self.refresh(saved)
+                        call.resolve(token)
+                        return
+                    } catch TokenError.revoked {
+                        // A late failure must not remove a more recent sign-in.
+                        guard try self.credentials.remove(ifMatching: saved) != nil else {
+                            throw TokenError.failed("Google Drive sign-in changed. Try syncing again.")
+                        }
+                    } catch let error as GoogleDriveCredentials.Failure {
+                        throw error
+                    } catch {
                         call.reject(error.localizedDescription, "GDRIVE_REFRESH_FAILED")
                         return
                     }
                 }
-            }
-            guard interactive else {
-                call.reject("Sign in to Google Drive in Settings.", "GDRIVE_SIGN_IN_REQUIRED")
-                return
-            }
-            do {
+                guard interactive else {
+                    call.reject("Sign in to Google Drive in Settings.", "GDRIVE_SIGN_IN_REQUIRED")
+                    return
+                }
                 let token = try await self.signIn(hint: hint)
                 call.resolve(token)
+            } catch let error as GoogleDriveCredentials.Failure {
+                call.reject(error.localizedDescription, "GDRIVE_KEYCHAIN_UNAVAILABLE")
             } catch TokenError.cancelled {
                 call.reject("Google sign-in was cancelled.", "GDRIVE_CANCELLED")
             } catch {
@@ -106,8 +121,13 @@ final class PhloemGooglePlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthentication
     }
 
     @objc func signOut(_ call: CAPPluginCall) {
-        let token = refreshToken()
-        deleteRefreshToken()
+        let token: String?
+        do {
+            token = try credentials.remove()
+        } catch {
+            call.reject(error.localizedDescription, "GDRIVE_KEYCHAIN_UNAVAILABLE")
+            return
+        }
         guard let token, var components = URLComponents(string: "https://oauth2.googleapis.com/revoke") else {
             call.resolve()
             return
@@ -144,6 +164,8 @@ final class PhloemGooglePlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthentication
             URLQueryItem(name: "client_id", value: clientID),
             URLQueryItem(name: "redirect_uri", value: redirectURI),
             URLQueryItem(name: "response_type", value: "code"),
+            URLQueryItem(name: "access_type", value: "offline"),
+            URLQueryItem(name: "prompt", value: "consent"),
             URLQueryItem(name: "scope", value: Self.scope),
             URLQueryItem(name: "code_challenge", value: challenge),
             URLQueryItem(name: "code_challenge_method", value: "S256"),
@@ -223,52 +245,24 @@ final class PhloemGooglePlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthentication
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200, let accessToken = body["access_token"] as? String else {
             let code = body["error"] as? String ?? "HTTP \(status)"
-            if code == "invalid_grant" { throw TokenError.revoked }
+            if status == 400, code == "invalid_grant" { throw TokenError.revoked }
             let detail = body["error_description"] as? String
             NSLog("PhloemGoogle: token request failed: %@ %@", code, detail ?? "")
             throw TokenError.failed("Google refused the sign-in (\(code)\(detail.map { ": " + $0 } ?? "")).")
         }
-        if let newRefresh = body["refresh_token"] as? String { storeRefreshToken(newRefresh) }
+        if let previous = form["refresh_token"] {
+            try credentials.confirmRefresh(previous: previous, replacement: body["refresh_token"] as? String)
+        } else {
+            guard let newRefresh = body["refresh_token"] as? String, !newRefresh.isEmpty else {
+                throw TokenError.failed("Google did not grant offline access. Connect again and allow access to Drive.")
+            }
+            try credentials.save(newRefresh)
+            UserDefaults.standard.set(true, forKey: Self.installMarkerKey)
+        }
         return [
             "accessToken": accessToken,
             "expiresIn": body["expires_in"] as? Int ?? 3600
         ]
-    }
-
-    // MARK: - Keychain
-
-    private func keychainQuery() -> [String: Any] {
-        [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: Self.keychainService,
-            kSecAttrAccount as String: Self.keychainAccount
-        ]
-    }
-
-    private func storeRefreshToken(_ token: String) {
-        var query = keychainQuery()
-        let update: [String: Any] = [
-            kSecValueData as String: Data(token.utf8),
-            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        ]
-        if SecItemUpdate(query as CFDictionary, update as CFDictionary) == errSecItemNotFound {
-            query.merge(update) { _, new in new }
-            SecItemAdd(query as CFDictionary, nil)
-        }
-    }
-
-    private func refreshToken() -> String? {
-        var query = keychainQuery()
-        query[kSecReturnData as String] = true
-        query[kSecMatchLimit as String] = kSecMatchLimitOne
-        var result: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
-              let data = result as? Data else { return nil }
-        return String(data: data, encoding: .utf8)
-    }
-
-    private func deleteRefreshToken() {
-        SecItemDelete(keychainQuery() as CFDictionary)
     }
 
     // MARK: - Helpers
@@ -284,5 +278,86 @@ final class PhloemGooglePlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthentication
             .replacingOccurrences(of: "+", with: "-")
             .replacingOccurrences(of: "/", with: "_")
             .replacingOccurrences(of: "=", with: "")
+    }
+}
+
+/// Uses the same service, account and default access group as earlier releases.
+final class GoogleDriveCredentials {
+    struct Failure: LocalizedError {
+        let status: OSStatus
+        var errorDescription: String? {
+            "Phloem could not access your Google Drive sign-in in Keychain (\(status))."
+        }
+    }
+
+    private let query: [String: Any]
+    private let lock = NSLock()
+
+    init(service: String, account: String) {
+        query = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account
+        ]
+    }
+
+    func read() throws -> String? {
+        lock.lock()
+        defer { lock.unlock() }
+        return try readLocked()
+    }
+
+    func save(_ token: String) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        try writeLocked(token)
+    }
+
+    func confirmRefresh(previous: String, replacement: String?) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        guard try readLocked() == previous else { throw Failure(status: errSecItemNotFound) }
+        if let replacement, !replacement.isEmpty, replacement != previous {
+            try writeLocked(replacement)
+        }
+    }
+
+    func remove(ifMatching expected: String? = nil) throws -> String? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let existing = try readLocked(), expected == nil || expected == existing else { return nil }
+        let status = SecItemDelete(query as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else { throw Failure(status: status) }
+        return existing
+    }
+
+    private func readLocked() throws -> String? {
+        var lookup = query
+        lookup[kSecReturnData as String] = true
+        lookup[kSecMatchLimit as String] = kSecMatchLimitOne
+        var item: CFTypeRef?
+        let status = SecItemCopyMatching(lookup as CFDictionary, &item)
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess else { throw Failure(status: status) }
+        guard let bytes = item as? Data, let token = String(data: bytes, encoding: .utf8), !token.isEmpty else {
+            throw Failure(status: errSecDecode)
+        }
+        return token
+    }
+
+    private func writeLocked(_ token: String) throws {
+        let attributes: [String: Any] = [
+            kSecValueData as String: Data(token.utf8),
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        ]
+        var status = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+        if status == errSecItemNotFound {
+            let newItem = query.merging(attributes) { _, value in value }
+            status = SecItemAdd(newItem as CFDictionary, nil)
+            if status == errSecDuplicateItem {
+                status = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+            }
+        }
+        guard status == errSecSuccess else { throw Failure(status: status) }
     }
 }

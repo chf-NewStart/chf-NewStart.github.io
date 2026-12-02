@@ -61,6 +61,40 @@ test('bundles a local reader with all runtime dependencies and preserves website
   }
 });
 
+test('the Mac sample opens the specific credited publication from the local bundle', async t => {
+  const outDir = await mkdtemp(path.join(os.tmpdir(), 'phloem-mac-test-'));
+  t.after(() => rm(outDir, { recursive: true, force: true }));
+  const { report } = await buildWeb({ outDir, platform: 'mac' });
+  const html = await readFile(path.join(outDir, 'index.html'), 'utf8');
+  const sample = html.match(/id="openSamplePaper" data-file="\/([^"]+)"/)?.[1];
+  assert.equal(sample, 'assets/phloem-sample/Lee-et-al-2020-tomato-detection.pdf');
+  assert.deepEqual(report.files.filter(item => item.path.endsWith('.pdf')).map(item => item.path),
+    ['assets/phloem-guide/phloem-field-guide.pdf', sample]);
+  assert.equal(hash(await readFile(path.join(outDir, sample))), '5c45688671b4c4177558c738f9d4252468b0bc6bb870936b39e647bbc8f0c482');
+  assert.match(await readFile(path.join(outDir, 'assets/phloem-sample/CREDIT.txt'), 'utf8'), /10\.3390\/su12219138/);
+  assert.ok(html.includes('/native/mac.css'));
+  const ipad = nativeHtml(await readFile(path.join(defaultRepoRoot, 'reading.html'), 'utf8'));
+  assert.doesNotMatch(ipad, /openSamplePaper|native\/mac\.css/);
+});
+
+test('the Mac defaults to light in a dark system and preserves an explicit theme', async () => {
+  const source = await readFile(path.join(defaultRepoRoot, 'reading.js'), 'utf8');
+  const preference = source.match(/  function preferredDark\(\) \{[\s\S]*?\n  \}/)[0];
+  let saved = null;
+  const context = vm.createContext({
+    matchMedia: () => ({ matches: true }),
+    localStorage: { getItem: () => saved }
+  });
+  const isDark = () => vm.runInContext(preference + '\npreferredDark()', context);
+  assert.equal(isDark(), false);
+  saved = 'dark';
+  assert.equal(isDark(), true);
+  saved = 'light';
+  assert.equal(isDark(), false);
+  saved = null;
+  assert.equal(isDark(), false);
+});
+
 test('rejects a changed service-worker guard rather than silently shipping it', async () => {
   const html = await readFile(path.join(defaultRepoRoot, 'reading.html'), 'utf8');
   assert.throws(() => nativeHtml(html.replace("location.protocol==='file:'", "location.protocol === 'file:'")), /registration guard/);

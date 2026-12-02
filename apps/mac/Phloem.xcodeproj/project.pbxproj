@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		57961F2962144DE9BF520626 /* MacDocumentOpen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AADDBC05B004DE68BB421AF /* MacDocumentOpen.swift */; };
 		1EB24CC735313D5EAA205838 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B7F13716050FBCD1CA3A1302 /* Assets.xcassets */; };
 		398204985F42BA12D37F4358 /* PhloemBridgeViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C091ED3A13727C2048BC6A0A /* PhloemBridgeViewController.swift */; };
 		3F811E81F191E8453926B130 /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 4B9D3A01D5C67107F6A3844E /* Main.storyboard */; };
@@ -28,6 +29,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		4AADDBC05B004DE68BB421AF /* MacDocumentOpen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacDocumentOpen.swift; sourceTree = "<group>"; };
 		0CD8A63C7B796C5A3D7B47C1 /* Pods-Phloem.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Phloem.debug.xcconfig"; path = "Target Support Files/Pods-Phloem/Pods-Phloem.debug.xcconfig"; sourceTree = "<group>"; };
 		16500FDE64321BC3359B98A0 /* PhloemAIPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PhloemAIPlugin.swift; sourceTree = "<group>"; };
 		28299D8A8D019BD8F427C290 /* AppDelegate.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
@@ -71,6 +73,7 @@
 			children = (
 				F568D3AEDB5004F7052F7456 /* Products */,
 				944C3E09A8B155C78D752CEB /* Frameworks */,
+				4AADDBC05B004DE68BB421AF /* MacDocumentOpen.swift */,
 				E8A9B20B71412ECFB1938D36 /* Shared Phloem sources */,
 				B7F13716050FBCD1CA3A1302 /* Assets.xcassets */,
 				8ECD3A9654C8D8B1C771D2B3 /* public */,
@@ -257,6 +260,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				57961F2962144DE9BF520626 /* MacDocumentOpen.swift in Sources */,
 				C93C00DEBD23DCD99858E9CE /* AppDelegate.swift in Sources */,
 				B706ABCA2618CF22C049CFF7 /* PhloemAIPlugin.swift in Sources */,
 				398204985F42BA12D37F4358 /* PhloemBridgeViewController.swift in Sources */,
@@ -396,7 +400,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = Phloem.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 62;
+				CURRENT_PROJECT_VERSION = 63;
 				DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;
 				DEVELOPMENT_TEAM = DCC763A996;
 				ENABLE_APP_SANDBOX = YES;
@@ -406,7 +410,7 @@
 				INFOPLIST_FILE = Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks @executable_path/Frameworks";
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.0.1;
 				PHLOEM_BUNDLE_ID = com.houfu72.phloem;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(PHLOEM_BUNDLE_ID)";
 				PRODUCT_MODULE_NAME = App;
@@ -429,7 +433,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = Phloem.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 62;
+				CURRENT_PROJECT_VERSION = 63;
 				DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;
 				DEVELOPMENT_TEAM = DCC763A996;
 				ENABLE_APP_SANDBOX = YES;
@@ -439,7 +443,7 @@
 				INFOPLIST_FILE = Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks @executable_path/Frameworks";
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.0.1;
 				PHLOEM_BUNDLE_ID = com.houfu72.phloem;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(PHLOEM_BUNDLE_ID)";
 				PRODUCT_MODULE_NAME = App;

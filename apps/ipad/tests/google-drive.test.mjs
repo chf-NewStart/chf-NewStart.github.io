@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
+import vm from 'node:vm';
 import { defaultRepoRoot } from '../scripts/build-web.mjs';
 
 const app = path.join(defaultRepoRoot, 'apps/ipad/ios/App');
@@ -39,4 +40,33 @@ test('the reader uses the native token in the app and Drive stays hidden until t
   const ipad = await read('apps/ipad/native/ipad.js');
   assert.match(ipad, /\['gdriveConnectBtn', /, 'Drive starts hidden like the other web-only settings');
   assert.match(ipad, /if \(!result \|\| !result\.configured \|\| !result\.regionAllowed\) return;\s*window\.PHLOEM_GOOGLE_DRIVE = true;\s*showSection\('gdriveConnectBtn'\);/);
+});
+
+test('native relaunch restores the remembered grant, respects disconnect and renews silently', async () => {
+  const reader = await read('reading.js');
+  const functions = ['gdriveSaveAuth', 'restoreNativeDrive'].map(name =>
+    reader.match(new RegExp('  (?:async )?function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}'))[0]);
+  const calls = [];
+  const saved = new Map();
+  const context = vm.createContext({
+    window: { PHLOEM_NATIVE: true }, gdriveCfg: null, gdriveNeedsSignIn: false,
+    gdriveToken: 'fixture-access', gdriveTokenAt: 123, gdriveEmail: '',
+    GDRIVE_KEY: 'drive', localStorage: { setItem: (key, value) => saved.set(key, JSON.parse(value)) },
+    gdriveOn: () => !!context.gdriveCfg?.on, fillSettings() {}, renderShelf() {},
+    startupDuplicateRepair: Promise.resolve(), gdriveSync: interactive => { calls.push(interactive); }
+  });
+  vm.runInContext(functions.join('\n'), context);
+  await context.restoreNativeDrive({ signedIn: true });
+  assert.deepEqual(saved.get('drive'), { on: true });
+  assert.deepEqual(calls, [false]);
+  context.gdriveCfg = { on: true, tok: 'old-fixture', tokAt: 123 };
+  await context.restoreNativeDrive({ credentialUnavailable: true });
+  assert.deepEqual(saved.get('drive'), { on: true });
+  assert.equal(context.gdriveNeedsSignIn, false);
+  await context.restoreNativeDrive({ signedIn: false });
+  assert.equal(context.gdriveNeedsSignIn, true);
+  context.gdriveCfg = { on: false };
+  await context.restoreNativeDrive({ signedIn: true });
+  assert.deepEqual(saved.get('drive'), { on: false });
+  assert.deepEqual(calls, [false, false]);
 });

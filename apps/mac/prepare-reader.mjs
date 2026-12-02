@@ -5,7 +5,7 @@ import { buildWeb } from '../ipad/scripts/build-web.mjs';
 const generated = new URL('./generated/', import.meta.url);
 const folder = new URL('public/', generated);
 await mkdir(generated, { recursive: true });
-const { report } = await buildWeb({ outDir: fileURLToPath(folder) });
+const { report } = await buildWeb({ outDir: fileURLToPath(folder), platform: 'mac' });
 const config = JSON.parse(await readFile(new URL('../ipad/capacitor.config.json', import.meta.url), 'utf8'));
 config.packageClassList = ['CAPBrowserPlugin'];
 await writeFile(new URL('capacitor.config.json', generated), JSON.stringify(config));

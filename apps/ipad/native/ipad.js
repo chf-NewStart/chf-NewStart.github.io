@@ -231,10 +231,7 @@
       window.PHLOEM_GOOGLE_DRIVE = true;
       showSection('gdriveConnectBtn');
       var drive = window.PHLOEM_GDRIVE;
-      if (drive) {
-        drive.refresh();
-        if (drive.enabled()) drive.sync(false);
-      }
+      if (drive) return drive.restore(result);
     }).catch(function () {});
   }
   if (nativeAi && typeof nativeAi.status === 'function') {

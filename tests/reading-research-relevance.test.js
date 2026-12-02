@@ -370,21 +370,21 @@ const lines = page => page.evaluate(() => [...document.querySelectorAll('#lookup
       page.on('pageerror', error => errors.push(error.message));
       await page.addInitScript(seed(true), Object.assign({ withProfile: true }, args));
       await page.addInitScript(() => localStorage.setItem('readingRoom.gdrive.v1', JSON.stringify({ on: true, tok: 'test-token', tokAt: Date.now(), email: 'reader@example.com' })));
-      const drive = { body: null, version: 0 };
+      const { Drive } = await import('./fixtures/phloem-drive.mjs');
+      const drive = new Drive();
+      const library = drive.add('carrel-library.json', JSON.stringify({ chapters: [] }));
+      const readLibrary = () => JSON.parse(library.revisions.at(-1));
       await context.route('https://accounts.google.com/**', route => route.fulfill({ status: 200, contentType: 'text/javascript', body: '' }));
       await context.route('https://www.googleapis.com/**', async route => {
-        const request = route.request(), url = request.url(), method = request.method();
-        if (url.includes('/drive/v3/files?') && method === 'GET') return route.fulfill({ json: { files: drive.body ? [{ id: 'lib', name: 'carrel-library.json', size: String(drive.body.length), version: String(drive.version) }] : [] } });
-        if (url.includes('/drive/v3/files/lib?alt=media')) return route.fulfill({ contentType: 'application/json', body: drive.body });
-        if (url.includes('/upload/drive/v3/files/lib?uploadType=media') && method === 'PATCH') { drive.body = request.postData(); drive.version++; return route.fulfill({ json: { id: 'lib', version: String(drive.version) } }); }
-        if (url.includes('uploadType=multipart') && method === 'POST') { const parts = request.postData().split(/\r\n--phloem\d+/); drive.body = parts[1].split('\r\n\r\n').slice(1).join('\r\n\r\n'); drive.version++; return route.fulfill({ json: { id: 'lib', version: String(drive.version) } }); }
-        return route.fulfill({ status: 503, body: '' });
+        const request = route.request();
+        if (!new URL(request.url()).pathname.includes('/files')) return route.fulfill({ status: 404 });
+        const response = await drive.fetch(request.url(), { method: request.method(), body: request.postData() });
+        return route.fulfill({ status: response.status, contentType: 'application/json', body: await response.text() });
       });
-      // Settings › Google Drive › Sync now, as a reader would after editing on another device.
       const syncNow = async () => {
-        const version = drive.version;
+        await page.locator('#libraryDriveStatus').evaluate(el => { el.textContent = ''; });
         await page.click('#gdriveSyncBtn');
-        for (let i = 0; i < 100 && drive.version === version; i++) await page.waitForTimeout(100);
+        await page.waitForFunction(() => /Synced at/.test(document.getElementById('libraryDriveStatus').textContent), null, { timeout: 15000 });
       };
       await page.goto(origin + '/reading.html', { waitUntil: 'load' });
       await page.waitForFunction(() => document.body.classList.contains('library-ready') && !document.getElementById('readerPage').classList.contains('hidden'));
@@ -393,16 +393,16 @@ const lines = page => page.evaluate(() => [...document.querySelectorAll('#lookup
       await page.click('#settingsBtn');
       await page.waitForFunction(() => document.getElementById('settingsDialog').open);
       await syncNow();
-      check('the profile is uploaded with the library', drive.body && JSON.parse(drive.body).researchProfile && JSON.parse(drive.body).researchProfile.question.startsWith('How does night-time'));
-      const newer = JSON.parse(drive.body);
+      check('the profile is uploaded with the library', readLibrary().researchProfile?.question.startsWith('How does night-time'));
+      const newer = readLibrary();
       newer.researchProfile = Object.assign({}, newer.researchProfile, { question: 'Edited on the iPad', updatedAt: Date.now() + 5000 });
-      drive.body = JSON.stringify(newer); drive.version++;
+      drive.write(library, JSON.stringify(newer));
       await syncNow();
       await page.waitForFunction(() => (JSON.parse(localStorage.getItem('readingRoom.v1')).researchProfile || {}).question === 'Edited on the iPad', null, { timeout: 8000 }).catch(() => {});
-      check('a newer profile from another device replaces this one', (await state(page)).researchProfile.question === 'Edited on the iPad', { local: (await state(page)).researchProfile, version: drive.version, status: await page.locator('#gdriveStatus').textContent(), signal: await page.locator('#syncSignal').textContent() });
-      const older = JSON.parse(drive.body);
+      check('a newer profile from another device replaces this one', (await state(page)).researchProfile.question === 'Edited on the iPad', { local: (await state(page)).researchProfile, version: library.version, status: await page.locator('#gdriveStatus').textContent(), signal: await page.locator('#syncSignal').textContent() });
+      const older = readLibrary();
       older.researchProfile = Object.assign({}, older.researchProfile, { question: 'Stale copy', updatedAt: 1 });
-      drive.body = JSON.stringify(older); drive.version++;
+      drive.write(library, JSON.stringify(older));
       await syncNow();
       await page.waitForTimeout(400);
       check('an older copy does not', (await state(page)).researchProfile.question === 'Edited on the iPad');

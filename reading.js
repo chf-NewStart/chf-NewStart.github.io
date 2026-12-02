@@ -1103,7 +1103,8 @@
     return (stop>260?cut.slice(0,stop+1):cut.trimEnd())+'…';
   }
   function renderLookup(term,result){
-    byId('lookupTitle').textContent=result.expansion?term:result.title||term;var definition=byId('lookupDefinition'),meaning=result.expansion?'In this paper, '+result.expansion.abbr+' means '+result.expansion.full+'. ':'';definition.textContent=meaning+(conciseExtract(result.extract)||(meaning?'':'No definition was available for this entry.'));definition.classList.remove('loading');
+    byId('lookupTitle').textContent=result.expansion?term:result.title||term;var definition=byId('lookupDefinition'),meaning=result.expansion?'In this paper, '+result.expansion.abbr+' means '+result.expansion.full+'. ':'';var explanation=result.source==='ai'?String(result.extract||'').trim():conciseExtract(result.extract);
+    definition.textContent=meaning+(explanation||(meaning?'':'No definition was available for this entry.'));definition.classList.remove('loading');
     byId('lookupRetry').classList.toggle('hidden',result.source==='ai');
     var source=byId('lookupSource'),isAi=result.source==='ai';source.textContent=isAi?(result.provider||'AI')+' explanation · verify':result.source==='wiktionary'?'Wiktionary':result.source==='paper'?'This paper':'Wikipedia';source.classList.toggle('ai',isAi);source.classList.remove('hidden');byId('lookupAiSetup').classList.add('hidden');
     var article=byId('lookupArticle');article.href=result.url||'#';article.classList.toggle('hidden',!result.url);
@@ -1266,11 +1267,25 @@
   };
   /* "What does this mean?": a sentence or passage explained in plain words from the paper
      around it, by the reader's chosen AI, labelled as AI on the card. Nothing is saved. */
+  function revealExplanationStart(panel){
+    var entry=byId('lookupCard'),answer=byId('lookupDefinition');
+    if(entry.parentElement!==panel)return;
+    var bounds=panel.getBoundingClientRect(),body=answer.getBoundingClientRect();
+    var firstLines=Math.min(body.height,parseFloat(getComputedStyle(answer).lineHeight)*3);
+    if(body.top+firstLines<=bounds.bottom-8)return;
+    // Keep the heading and close button in view when space permits. On a short
+    // screen, leave room for the first lines. Only the card's own scroll moves.
+    var top=Math.max(entry.getBoundingClientRect().top,body.top+firstLines-panel.clientHeight+8);
+    panel.scrollTop+=Math.max(0,top-bounds.top);
+  }
   async function explainSelection(selection,rect){
     var text=String(selection&&selection.text||'').replace(/\s+/g,' ').trim();if(!text)return;
     clearTimeout(lookupTimer);var serial=++lookupSerial,ch=find(currentId),shown=text.length>160?text.slice(0,157)+'…':text;
     prepareLookup(shown,rect);byId('lookupTitle').textContent='What it means';byId('lookupDefinition').textContent='Reading the passage around it…';
-    if(!hasAiRoute()){showLookupProblem('What it means','Explaining a passage needs AI: set up on-device Gemini or add a provider key in settings.');byId('lookupAiSetup').classList.remove('hidden');return;}
+    var panel=byId('selectionCard');
+    if(!hasAiRoute()){showLookupProblem('What it means','Explaining a passage needs AI: set up on-device Gemini or add a provider key in settings.');byId('lookupAiSetup').classList.remove('hidden');revealExplanationStart(panel);return;}
+    revealExplanationStart(panel);
+    var initialScroll=panel.scrollTop;
     try{
       if(ch&&ch.kind==='pdf'&&pdfDoc&&!pdfFindTextsReady(ch,pdfDoc)){try{await ensurePdfFindTexts(ch,pdfDoc);}catch(textError){}}
       if(serial!==lookupSerial)return;
@@ -1279,6 +1294,7 @@
       if(serial!==lookupSerial)return;
       renderLookup(shown,{title:'What it means',extract:String(result.text||'').replace(/[*_#`]+/g,'').trim(),source:'ai',provider:result.provider,url:'',image:'',imageChecked:true});
     }catch(error){if(serial===lookupSerial){showLookupProblem('What it means',error&&error.aiSetup?error.message:'Could not explain this passage right now. Try again in a moment.');if(error&&error.aiSetup)byId('lookupAiSetup').classList.remove('hidden');}}
+    if(serial===lookupSerial&&Math.abs(panel.scrollTop-initialScroll)<=1)revealExplanationStart(panel);
   }
   function queueLookup(text,rect,selection,delay){
     var term=String(text||'').replace(/\s+/g,' ').replace(/^[\s"'“”‘’.,;:!?]+|[\s"'“”‘’.,;:!?]+$/g,'').trim();if(term.length<2)return;
@@ -4069,6 +4085,7 @@
     var doc=byId('textDocument');
     var readBase=matchMedia('(pointer: coarse)').matches?1.08:1.02;
     doc.style.setProperty('--read-size',(comfort.size/100*readBase).toFixed(3)+'rem');
+    document.documentElement.style.setProperty('--passage-answer-size',Math.max(1.125,1.25*comfort.size/100)+'rem');
     doc.style.setProperty('--read-measure',comfort.measure+'px');
     doc.style.setProperty('--read-leading',String(comfort.leading));
     doc.style.setProperty('--read-spacing',comfort.airy?'.2em':'normal');

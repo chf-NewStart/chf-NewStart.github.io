@@ -480,13 +480,92 @@
     if(!ch)return 0;var stamp=Math.max(+ch.reviewUpdatedAt||0,+ch.reviewClearedAt||0);(ch.reviewComments||[]).forEach(function(comment){stamp=Math.max(stamp,+comment.updatedAt||0,+comment.addedAt||0);});(ch.reviewReports||[]).forEach(function(report){stamp=Math.max(stamp,+report.updatedAt||0,+report.addedAt||0);});if(!stamp&&((ch.reviewComments||[]).length||(ch.reviewReports||[]).length))stamp=+ch.updatedAt||0;return stamp;
   }
   function copyReviewState(target,source){target.reviewComments=source.reviewComments||[];target.reviewReports=source.reviewReports||[];target.reviewUpdatedAt=+source.reviewUpdatedAt||reviewStateStamp(source);target.reviewClearedAt=+source.reviewClearedAt||0;return target;}
-  function mergeNoteText(first,second){
-    first=String(first||'').trim();second=String(second||'').trim();
-    if(!first)return second;if(!second||first===second)return first;
-    if(first.indexOf(second)>=0)return first;if(second.indexOf(first)>=0)return second;
-    return first+'\n\n— merged from another device —\n\n'+second;
+  // A note keeps its existing string field. Its clock records the writers it has
+  // seen, including deletions. Only concurrent versions need extra copies of text.
+  var typedNoteWriter;
+  function noteClockActor(){
+    if(!typedNoteWriter)typedNoteWriter='edit-'+(globalThis.crypto?.randomUUID?.()||uid('note'));
+    return typedNoteWriter;
   }
-  function mergeNoteMap(first,second){var out=Object.assign({},first||{});Object.keys(second||{}).forEach(function(k){out[k]=mergeNoteText(out[k],second[k]);});return out;}
+  function legacyNoteActor(text){
+    var a=2166136261,b=5381;
+    for(var i=0;i<text.length;i++){var char=text.charCodeAt(i);a=Math.imul(a^char,16777619);b=Math.imul(b,33)^char;}
+    return 'legacy-'+text.length+'-'+(a>>>0).toString(36)+'-'+(b>>>0).toString(36);
+  }
+  function typedNoteText(values){
+    return Array.from(new Set(Object.values(values))).sort().join('\n\n— Concurrent edit —\n\n');
+  }
+  function editNoteRevision(previous,text,writer){
+    var clock=Object.assign(Object.create(null),previous.clock),values=Object.create(null);
+    clock[writer]=(clock[writer]||0)+1;
+    if(text)values[writer]=text;
+    return {clock:clock,values:values};
+  }
+  function noteRevision(ch,scope,key){
+    var text=String(ch[scope]?.[key]||''),stored=ch.noteRevisions?.[scope+':'+key];
+    var clock=Object.create(null),values=Object.create(null);
+    if(stored&&stored.clock&&typeof stored.clock==='object'){
+      Object.keys(stored.clock).forEach(function(id){var n=stored.clock[id];if(Number.isSafeInteger(n)&&n>0)clock[id]=n;});
+      if(stored.alternatives){
+        Object.keys(stored.alternatives).forEach(function(id){if(clock[id]&&typeof stored.alternatives[id]==='string')values[id]=stored.alternatives[id];});
+        if(typedNoteText(values)!==text)return editNoteRevision({clock:clock},text,legacyNoteActor(text));
+      }else if(stored.head&&clock[stored.head]){
+        if(!text||stored.fingerprint!==legacyNoteActor(text))return editNoteRevision({clock:clock},text,legacyNoteActor(text));
+        values[stored.head]=text;
+      }else if(text){return editNoteRevision({clock:clock},text,legacyNoteActor(text));}
+    }else if(text){
+      var id=legacyNoteActor(text);clock[id]=1;values[id]=text;
+    }
+    return {clock:clock,values:values};
+  }
+  function combineNoteRevisions(a,b){
+    var clock=Object.create(null),values=Object.create(null);
+    Array.from(new Set(Object.keys(a.clock).concat(Object.keys(b.clock)))).sort().forEach(function(id){
+      var left=a.clock[id]||0,right=b.clock[id]||0;
+      clock[id]=Math.max(left,right);
+      if(left>right&&a.values[id]!==undefined)values[id]=a.values[id];
+      else if(right>left&&b.values[id]!==undefined)values[id]=b.values[id];
+      else if(left===right&&a.values[id]!==undefined&&b.values[id]!==undefined){
+        // Older clients can edit the plain field without advancing its clock.
+        if(a.values[id]===b.values[id])values[id]=a.values[id];
+        else [a.values[id],b.values[id]].forEach(function(text){var branch=legacyNoteActor(text);clock[branch]=Math.max(clock[branch]||0,1);values[branch]=text;});
+      }
+    });
+    return {clock:clock,values:values};
+  }
+  function saveNoteRevision(ch,scope,key,revision){
+    var id=scope+':'+key,heads=Object.keys(revision.values).sort(),record={clock:revision.clock};
+    if(heads.length===1){record.head=heads[0];record.fingerprint=legacyNoteActor(revision.values[heads[0]]);}
+    if(heads.length>1)record.alternatives=revision.values;
+    if(!ch.noteRevisions)ch.noteRevisions={};
+    ch.noteRevisions[id]=record;
+    if(!ch[scope])ch[scope]={};
+    if(heads.length)ch[scope][key]=typedNoteText(revision.values);
+    else delete ch[scope][key];
+  }
+  function writeTypedNote(ch,scope,key,text){
+    text=text.trim()?text:'';
+    if((ch[scope]?.[key]||'')===text)return;
+    saveNoteRevision(ch,scope,key,editNoteRevision(noteRevision(ch,scope,key),text,noteClockActor()));
+  }
+  function mergeTypedNotes(left,right){
+    var changed=false;
+    ['notes','pageNotes','readerNotes'].forEach(function(scope){
+      var keys=new Set(Object.keys(left[scope]||{}).concat(Object.keys(right[scope]||{})));
+      [left,right].forEach(function(ch){Object.keys(ch.noteRevisions||{}).forEach(function(k){if(k.startsWith(scope+':'))keys.add(k.slice(scope.length+1));});});
+      keys.forEach(function(key){
+        if(!/^\d+$/.test(key)&&!(scope==='pageNotes'&&key==='document'))return;
+        var id=scope+':'+key,old=left.noteRevisions?.[id],other=right.noteRevisions?.[id];
+        var local=left[scope]?.[key]||'',remote=right[scope]?.[key]||'';
+        if(!old&&!other&&local===remote)return;
+        var combined=combineNoteRevisions(noteRevision(left,scope,key),noteRevision(right,scope,key));
+        saveNoteRevision(left,scope,key,combined);
+        saveNoteRevision(right,scope,key,combined);
+        if(local!==(left[scope][key]||'')||JSON.stringify(old)!==JSON.stringify(left.noteRevisions[id]))changed=true;
+      });
+    });
+    return changed;
+  }
   function mergeHighlightMap(first,second){var out=Object.assign({},first||{});Object.keys(second||{}).forEach(function(k){out[k]=mergeItemArrays(out[k],second[k]);});return out;}
   function mergeTags(first,second){var out=[],seen={};(first||[]).concat(second||[]).forEach(function(tag){var key=String(tag||'').trim().toLowerCase();if(key&&!seen[key]){seen[key]=true;out.push(String(tag).trim());}});return out;}
   function mergeReviews(first,second){var out=Object.assign({},first||{});Object.keys(second||{}).forEach(function(k){var incoming=second[k],current=out[k];if(!current||(incoming.last||0)>(current.last||0)||((incoming.last||0)===(current.last||0)&&(incoming.streak||0)>(current.streak||0)))out[k]=incoming;});return out;}
@@ -503,10 +582,11 @@
     if(typeof mergeReadingExcerpts==='function')mergeReadingExcerpts(keep,keep,extra);
     if(typeof mergeReadingWorkspace==='function')mergeReadingWorkspace(keep,keep,extra);
     if(typeof mergePdfFolds==='function')mergePdfFolds(keep,keep,extra,validationNow);
+    mergeTypedNotes(keep,extra);
     Object.keys(extra).forEach(function(k){if(k!=='id'&&(keep[k]===undefined||keep[k]===null||keep[k]===''))keep[k]=extra[k];});
     if(titleQuality(extra)>titleQuality(keep))keep.title=extra.title;
     if(String(extra.authors||'').length>String(keep.authors||'').length)keep.authors=extra.authors;
-    keep.tags=mergeTags(keep.tags,extra.tags);keep.notes=mergeNoteMap(keep.notes,extra.notes);keep.pageNotes=mergeNoteMap(keep.pageNotes,extra.pageNotes);keep.readerNotes=mergeNoteMap(keep.readerNotes,extra.readerNotes);
+    keep.tags=mergeTags(keep.tags,extra.tags);
     keep.questions=mergeItemArrays(keep.questions,extra.questions);keep.aiThreads=mergeItemArrays(keep.aiThreads,extra.aiThreads).sort(function(a,b){return (+b.updatedAt||0)-(+a.updatedAt||0);}).slice(0,12);keep.textHighlights=mergeItemArrays(keep.textHighlights,extra.textHighlights);keep.readerHighlights=mergeItemArrays(keep.readerHighlights,extra.readerHighlights);keep.highlights=mergeHighlightMap(keep.highlights,extra.highlights);
     keep.reviews=mergeReviews(keep.reviews,extra.reviews);keep.termLookups=mergeLookups(keep.termLookups,extra.termLookups);
     var cursor=newerPdfPosition(keep.pdfPosition,extra.pdfPosition);if(cursor){keep.pdfPosition=cursor;keep.readPage=cursor.page;if(Number.isFinite(cursor.zoom)){keep.zoom=cursor.zoom;keep.zoomPreferenceV=PDF_ZOOM_PREFERENCE_VERSION;}}else keep.readPage=Math.max(+keep.readPage||1,+extra.readPage||1);
@@ -3227,7 +3307,8 @@
       if(needle.length>24)newParas.some(function(p,i){if(p.toLowerCase().includes(needle)){direct=i;return true;}return false;});if(direct>=0)return direct;
       var sourceWords=words(source),best=Math.min(oldIndex,newParas.length-1),score=0;newParas.forEach(function(p,i){var candidate=words(p),hit=0,total=0;Object.keys(sourceWords).forEach(function(w){total++;if(candidate[w])hit++;});var next=total?hit/total:0;if(next>score){score=next;best=i;}});return best;
     }
-    var migratedNotes={};Object.keys(ch.readerNotes||{}).forEach(function(key){var target=closest(+key),note=ch.readerNotes[key];migratedNotes[target]=migratedNotes[target]?migratedNotes[target]+'\n'+note:note;});ch.readerNotes=migratedNotes;
+    var migratedNotes={};Object.keys(ch.readerNotes||{}).forEach(function(key){var target=closest(+key),note=ch.readerNotes[key];migratedNotes[target]=migratedNotes[target]?migratedNotes[target]+'\n'+note:note;});
+    new Set(Object.keys(ch.readerNotes||{}).concat(Object.keys(migratedNotes))).forEach(function(key){writeTypedNote(ch,'readerNotes',key,migratedNotes[key]||'');});
     (ch.readerHighlights||[]).forEach(function(mark){var quote=String(mark.text||''),found=-1,offset=-1;newParas.some(function(p,i){var at=p.indexOf(quote);if(at>=0){found=i;offset=at;return true;}return false;});if(found<0)found=closest(mark.para||0);mark.para=found;if(offset>=0){mark.start=offset;mark.end=offset+quote.length;}});
   }
   /* Bump when layout-aware segmentation changes; anchored notes/highlights are remapped. */
@@ -8659,7 +8740,7 @@
       var idx=[].indexOf.call(paraSections(),section);
       if(idx>=0)setFocusPara(idx,false);
     };
-    byId('textDocument').querySelectorAll('[data-note-area]').forEach(function(ta){ ta.oninput=function(){ var c=find(currentId),i=ta.dataset.noteArea,map=ta.dataset.noteScope==='reader'?c.readerNotes:c.notes;if(ta.value.trim())map[i]=ta.value;else delete map[i];touchTyping(c);renderNoteIndex(); }; });
+    byId('textDocument').querySelectorAll('[data-note-area]').forEach(function(ta){ ta.oninput=function(){ var c=find(currentId),scope=ta.dataset.noteScope==='reader'?'readerNotes':'notes';writeTypedNote(c,scope,ta.dataset.noteArea,ta.value);touchTyping(c);renderNoteIndex(); }; });
     queueFindRefresh();
   }
   function reviewerDate(value){if(!value)return '';try{return new Intl.DateTimeFormat(undefined,{year:'numeric',month:'short',day:'numeric'}).format(new Date(value));}catch(e){return '';}}
@@ -9381,9 +9462,24 @@
     }catch(e){if(notebookTab&&!notebookTab.closed)try{notebookTab.close();}catch(closeError){}status.textContent=e.missingPdf?'The original PDF is not stored on this device. Re-add the PDF here, then package it again.':'The NotebookLM package could not be created. Please try again.';showReaderToast(e.missingPdf?'Re-add the PDF on this device first':'Could not create the NotebookLM package');}
     finally{btn.disabled=false;btn.textContent='Create ZIP & open NotebookLM ↗';}
   };
+  function refreshSyncedNoteEditors(){
+    var ch=find(currentId);if(!ch)return;
+    function update(field,text){
+      if(!field||field.value===text)return;
+      var old=field.value,start=field.selectionStart,end=field.selectionEnd,offset=text.indexOf(old);
+      field.value=text;
+      if(document.activeElement===field&&offset>=0)field.setSelectionRange(offset+start,offset+end);
+    }
+    update(byId('pageNote'),ch.pageNotes?.[noteKey()]||'');
+    byId('textDocument').querySelectorAll('[data-note-area]').forEach(function(field){
+      var scope=field.dataset.noteScope==='reader'?'readerNotes':'notes';
+      update(field,ch[scope]?.[field.dataset.noteArea]||'');
+    });
+    renderNoteIndex();
+  }
   function noteKey(){ return readerMode==='pdf' ? String(currentPage) : 'document'; }
   function loadPageNote(){ var ch=find(currentId); if(!ch) return; var key=noteKey(); byId('noteHeading').textContent=readerMode==='pdf'?'Page '+currentPage+' note':'Paper note'; byId('pageNote').value=(ch.pageNotes||{})[key]||''; }
-  byId('pageNote').oninput=function(){ var ch=find(currentId), key=noteKey(); if(this.value.trim()) ch.pageNotes[key]=this.value; else delete ch.pageNotes[key]; touchTyping(ch); renderNoteIndex(); };
+  byId('pageNote').oninput=function(){ var ch=find(currentId), key=noteKey(); writeTypedNote(ch,'pageNotes',key,this.value); touchTyping(ch); renderNoteIndex(); };
   byId('paperTags').onchange=function(){ var ch=find(currentId); ch.tags=this.value.split(',').map(function(t){return t.trim();}).filter(Boolean).filter(function(t,i,a){return a.indexOf(t)===i;}); stampFields(ch,['tags']); touch(ch); };
   byId('editPaperBtn').onclick=function(){var ch=find(currentId);if(!ch)return;byId('paperTitleEdit').value=ch.title||'';byId('paperAuthorsEdit').value=ch.authors||'';byId('paperTagsEdit').value=(ch.tags||[]).join(', ');byId('paperDialog').showModal();};
   var renamePaperId=null;
@@ -12895,15 +12991,232 @@
     gdriveTokenPending=request.then(function(t){gdriveTokenPending=null;return t;},function(e){gdriveTokenPending=null;throw e;});
     return gdriveTokenPending;
   }
-  async function gdriveListAll(token){
-    var abort=typeof AbortController==='function'?new AbortController():null,timer=abort&&setTimeout(function(){abort.abort();},20000),r;
-    try{r=await fetch('https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&pageSize=1000&fields=files(id,name,size,version,appProperties)',{headers:{Authorization:'Bearer '+token},signal:abort?abort.signal:undefined});}
-    catch(error){if(abort&&abort.signal.aborted)throw gdriveSilent();throw error;}
-    finally{clearTimeout(timer);}
-    gdriveQuietUntil=0;
-    if(r.status===401){gdriveToken=null;gdriveSaveAuth();var stale=new Error('Google signed this device out — Phloem reconnects on your next tap.');stale.auth=true;throw stale;}
-    if(!r.ok)throw new Error('Drive list failed ('+r.status+')');
-    return ((await r.json()).files)||[];
+  var GDRIVE_MANIFEST_FIELDS='id,name,version,headRevisionId,sha256Checksum,md5Checksum';
+  var GDRIVE_RECOVERY_PREFIX='phloem-library-recovery-';
+  var gdriveManifestSeen=new Map(),gdriveMergedChecksums=new Set(),gdriveLocalMergeUnsaved=false;
+  function gdriveManifestError(message,status){
+    var error=new Error(message+(status?' ('+status+')':''));
+    if(status===401)error.auth=true;
+    if(status===404||status===412)error.driveConflict=true;
+    return error;
+  }
+  function gdriveChanged(){
+    var error=gdriveManifestError('Another device changed the Drive library. Phloem will merge and retry.');
+    error.driveConflict=true;return error;
+  }
+  async function gdriveRequest(token,url,options){
+    var request=Object.assign({},options);
+    request.headers=Object.assign({Authorization:'Bearer '+token},request.headers);
+    var response=await fetch(url,request);
+    if(!response.ok)throw gdriveManifestError('Drive could not finish the library request',response.status);
+    return response;
+  }
+  async function gdrivePages(token,url,field){
+    var items=[],page='',visited=new Set();
+    do{
+      if(visited.has(page))throw new Error('Drive returned a repeated page. Sync will retry.');
+      visited.add(page);
+      var abort=new AbortController(),timer=setTimeout(function(){abort.abort();},20000);
+      try{
+        var response=await gdriveRequest(token,url+(page?'&pageToken='+encodeURIComponent(page):''),{signal:abort.signal});
+        var data=await response.json();
+        if(data.incompleteSearch||!Array.isArray(data[field]))throw new Error('Drive returned an incomplete list. Sync will retry.');
+        items=items.concat(data[field]);page=data.nextPageToken||'';
+      }catch(error){if(abort.signal.aborted)throw gdriveSilent();throw error;}
+      finally{clearTimeout(timer);}
+    }while(page);
+    return items;
+  }
+  async function gdriveListAll(token,manifestsOnly){
+    var query='trashed = false';
+    if(manifestsOnly)query+=" and (name = '"+GDRIVE_FILE+"' or name contains '"+GDRIVE_RECOVERY_PREFIX+"')";
+    var url='https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&pageSize=1000&q='+encodeURIComponent(query)+
+      '&fields=nextPageToken,incompleteSearch,files('+GDRIVE_MANIFEST_FIELDS+',size,appProperties)';
+    var files=await gdrivePages(token,url,'files');gdriveQuietUntil=0;return files;
+  }
+  function gdriveManifests(files){
+    return files.filter(function(file){return file.name===GDRIVE_FILE||/^phloem-library-recovery-[a-f0-9]{32}\.json$/.test(file.name);})
+      .sort(function(a,b){return String(a.id).localeCompare(String(b.id));});
+  }
+  async function gdriveCheckHeads(token,expected,hash){
+    var latest=gdriveManifests(await gdriveListAll(token,true));
+    var expectedById=new Map(expected.map(function(file){return [file.id,file];}));
+    for(var file of latest){
+      var prior=expectedById.get(file.id);
+      // Simultaneous devices can publish the same merged contents to different
+      // files or versions. Only a different payload requires another merge.
+      if((!prior||prior.version!==file.version)&&!gdriveMatchesPayload(file,hash))throw gdriveChanged();
+      expectedById.delete(file.id);
+    }
+    if(expectedById.size)throw gdriveChanged();
+    return latest;
+  }
+  function gdriveFileURL(id){return 'https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(id);}
+  async function gdriveManifestMetadata(token,id){
+    return (await gdriveRequest(token,gdriveFileURL(id)+'?fields='+GDRIVE_MANIFEST_FIELDS)).json();
+  }
+  async function gdriveDigest(text){
+    var hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(hash),function(byte){return byte.toString(16).padStart(2,'0');}).join('');
+  }
+  function gdriveParseManifest(text){
+    var incoming;
+    try{incoming=JSON.parse(text);}catch(e){}
+    if(!incoming||!Array.isArray(incoming.chapters))throw new Error('The Drive library could not be read safely. Its files have been preserved.');
+    return incoming;
+  }
+  function gdriveAcceptManifest(incoming){
+    if(mergeState(incoming))gdriveLocalMergeUnsaved=true;
+    if(gdriveLocalMergeUnsaved){
+      if(!persist(false))throw new Error('The merged library could not be saved on this device.');
+      gdriveLocalMergeUnsaved=false;renderShelf();updateReviewBadge();
+    }
+  }
+  // Paper IDs identify records. Array order inside each paper (pages, strokes, list
+  // items) remains meaningful, but JSON object key insertion order is immaterial.
+  function gdriveSerialize(library){
+    var ordered=Object.assign({},library,{chapters:library.chapters.slice().sort(function(a,b){return String(a.id)<String(b.id)?-1:String(a.id)>String(b.id)?1:0;})});
+    return JSON.stringify(ordered,function(key,value){
+      if(!value||typeof value!=='object'||Array.isArray(value))return value;
+      var keys=Object.keys(value),sorted=keys.slice().sort();
+      if(keys.every(function(k,i){return k===sorted[i];}))return value;
+      var object=Object.create(null);sorted.forEach(function(k){object[k]=value[k];});return object;
+    });
+  }
+  async function gdriveReadManifest(token,file){
+    if(!file.version)throw new Error('Drive did not return a library version. Its files have been preserved.');
+    var seen=gdriveManifestSeen.get(file.id);
+    if(seen&&seen.version===file.version)return;
+    var text=await (await gdriveRequest(token,gdriveFileURL(file.id)+'?alt=media')).text(),hash=await gdriveDigest(text);
+    if(file.sha256Checksum){if(hash!==file.sha256Checksum)throw gdriveChanged();}
+    else if((await gdriveManifestMetadata(token,file.id)).version!==file.version)throw gdriveChanged();
+    var incoming=gdriveParseManifest(text),normalized=gdriveSerialize(incoming);
+    var semantic=normalized===text?hash:await gdriveDigest(normalized);
+    gdriveAcceptManifest(incoming);gdriveManifestSeen.set(file.id,{version:file.version,hash:semantic});
+    if(file.md5Checksum)gdriveMergedChecksums.add(file.md5Checksum);
+  }
+  async function gdriveManifestPayload(){
+    return gdriveSerialize({chapters:await chaptersForSync(),deleted:state.deleted||{},merged:state.merged||{},categoryOrder:state.categoryOrder||[],categoryOrderUpdatedAt:state.categoryOrderUpdatedAt||0,readingLists:state.readingLists,researchProfile:state.researchProfile});
+  }
+  function gdriveMatchesPayload(file,hash){
+    var seen=gdriveManifestSeen.get(file.id);
+    return file.sha256Checksum===hash||!!(seen&&seen.version===file.version&&seen.hash===hash);
+  }
+  function gdriveRandomId(){
+    return Array.from(crypto.getRandomValues(new Uint8Array(16)),function(byte){return byte.toString(16).padStart(2,'0');}).join('');
+  }
+  async function gdriveWriteManifest(token,name,payload,file){
+    var base='https://www.googleapis.com/upload/drive/v3/files',options,url;
+    if(file){
+      url=base+'/'+encodeURIComponent(file.id)+'?uploadType=media';
+      options={method:'PATCH',headers:{'Content-Type':'application/json'},body:payload};
+    }else{
+      var boundary='phloem'+gdriveRandomId();
+      var body='--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify({name:name,parents:['appDataFolder']})+
+        '\r\n--'+boundary+'\r\nContent-Type: application/json\r\n\r\n'+payload+'\r\n--'+boundary+'--';
+      url=base+'?uploadType=multipart';options={method:'POST',headers:{'Content-Type':'multipart/related; boundary='+boundary},body:body};
+    }
+    var uploaded=await (await gdriveRequest(token,url+'&fields='+GDRIVE_MANIFEST_FIELDS,options)).json();
+    if(!uploaded.id||!uploaded.version||uploaded.name!==name)throw new Error('Drive did not confirm the saved library. Sync will retry.');
+    if(uploaded.sha256Checksum&&uploaded.sha256Checksum!==await gdriveDigest(payload))throw gdriveChanged();
+    if(uploaded.md5Checksum)gdriveMergedChecksums.add(uploaded.md5Checksum);
+    return uploaded;
+  }
+  function gdriveReceipt(key){return JSON.parse(localStorage.getItem(key)||'null');}
+  async function gdriveRecovery(token,files,payload,hash){
+    var key='readingRoom.driveRecovery.v1',receipt=gdriveReceipt(key);
+    if(!receipt||!/^phloem-library-recovery-[a-f0-9]{32}\.json$/.test(receipt.name)){
+      receipt={name:GDRIVE_RECOVERY_PREFIX+gdriveRandomId()+'.json'};
+      localStorage.setItem(key,JSON.stringify(receipt));
+    }
+    var own=files.find(function(f){return f.id===receipt.id&&f.name===receipt.name&&f.version===receipt.version;});
+    if(own&&gdriveMatchesPayload(own,hash))return own;
+    if(own&&(await gdriveManifestMetadata(token,own.id)).version!==own.version)throw gdriveChanged();
+    // A missing or unexpectedly changed receipt forks a new file and retains every old copy.
+    var saved=await gdriveWriteManifest(token,receipt.name,payload,own);
+    localStorage.setItem(key,JSON.stringify({name:receipt.name,id:saved.id,version:saved.version}));
+    gdriveManifestSeen.set(saved.id,{version:saved.version,hash:hash});return saved;
+  }
+  function gdriveRevisions(token,id){
+    return gdrivePages(token,gdriveFileURL(id)+'/revisions?pageSize=1000&fields=nextPageToken,revisions(id,md5Checksum)','revisions');
+  }
+  function gdriveHistoryError(){
+    var error=new Error('Older changes could not be recovered from Drive. Your latest edits are backed up separately. Open Phloem on the other device and sync again.');
+    error.driveHistoryPending=true;return error;
+  }
+  function gdrivePendingKey(id){return 'readingRoom.drivePendingWrite.v1.'+id;}
+  async function gdriveRecoverMissed(token,file){
+    var key=gdrivePendingKey(file.id),intent=gdriveReceipt(key);
+    if(!intent)return false;
+    var delta=BigInt(file.version)-BigInt(intent.version);
+    if(delta<0n)throw gdriveChanged();
+    // The caller either merged this exact revision, or has verified its own
+    // just-written payload. A single advance has no unseen revision between them.
+    if(delta<=1n){localStorage.removeItem(key);return false;}
+    // Drive's version can advance for metadata too. Recover all retained new revisions;
+    // if the history cannot account for the gap, do not silently confirm the overwrite.
+    var prior=new Set(intent.revisions),fresh=(await gdriveRevisions(token,file.id)).filter(function(r){return !prior.has(r.id);});
+    if(!file.headRevisionId||!fresh.some(function(r){return r.id===file.headRevisionId;})||BigInt(fresh.length)<delta)throw gdriveHistoryError();
+    for(var revision of fresh){
+      if(revision.md5Checksum&&gdriveMergedChecksums.has(revision.md5Checksum))continue;
+      try{
+        var text=await (await gdriveRequest(token,gdriveFileURL(file.id)+'/revisions/'+encodeURIComponent(revision.id)+'?alt=media')).text();
+        gdriveAcceptManifest(gdriveParseManifest(text));if(revision.md5Checksum)gdriveMergedChecksums.add(revision.md5Checksum);
+      }catch(error){if(error.auth)throw error;throw gdriveHistoryError();}
+    }
+    localStorage.removeItem(key);return true;
+  }
+  function gdriveReplaceFile(files,file){
+    var index=files.findIndex(function(current){return current.id===file.id;});
+    if(index<0)files.push(file);else files[index]=file;
+  }
+  async function gdrivePublishPass(token,allFiles){
+    var files=gdriveManifests(allFiles);
+    for(var file of files)await gdriveReadManifest(token,file);
+    var legacy=files.filter(function(f){return f.name===GDRIVE_FILE;});
+    try{
+      for(var shared of legacy)await gdriveRecoverMissed(token,shared);
+    }catch(error){
+      if(error.driveHistoryPending&&tabMaySync()){
+        await repairDuplicateStorage();
+        var latest=await gdriveManifestPayload();
+        await gdriveRecovery(token,files,latest,await gdriveDigest(latest));
+      }
+      throw error;
+    }
+    await repairDuplicateStorage();
+    var payload=await gdriveManifestPayload(),hash=await gdriveDigest(payload);
+    var targets=legacy.filter(function(f){return !gdriveMatchesPayload(f,hash);});
+    if(legacy.length&&!targets.length)return;
+    if(!tabMaySync())throw gdriveChanged();
+    // Independent writer copies keep simultaneous edits recoverable while older Phloem
+    // applications continue reading and writing their original, shared file.
+    var recovery=await gdriveRecovery(token,files,payload,hash);
+    gdriveReplaceFile(files,recovery);
+    files=await gdriveCheckHeads(token,files,hash);
+    legacy=files.filter(function(f){return f.name===GDRIVE_FILE;});
+    targets=legacy.length?legacy.filter(function(f){return !gdriveMatchesPayload(f,hash);}):[null];
+    for(var target of targets){
+      if(!tabMaySync())throw gdriveChanged();
+      if(target){
+        var revisions=(await gdriveRevisions(token,target.id)).map(function(rev){return rev.id;});
+        var current=await gdriveManifestMetadata(token,target.id);
+        if(current.version!==target.version)throw gdriveChanged();
+        localStorage.setItem(gdrivePendingKey(target.id),JSON.stringify({version:target.version,revisions:revisions}));
+      }
+      var saved=await gdriveWriteManifest(token,GDRIVE_FILE,payload,target);
+      gdriveManifestSeen.set(saved.id,{version:saved.version,hash:hash});gdriveReplaceFile(files,saved);
+      if(target&&await gdriveRecoverMissed(token,saved))throw gdriveChanged();
+    }
+    await gdriveCheckHeads(token,files,hash);
+  }
+  async function gdriveMergeLibrary(token){
+    for(var attempt=0;attempt<3;attempt++){
+      try{
+        var files=await gdriveListAll(token);
+        await gdrivePublishPass(token,files);return files;
+      }catch(error){if(!error.driveConflict||attempt===2)throw error;}
+    }
   }
   /* Original PDFs and Word drafts ride along in the same hidden folder. Large files use Drive's resumable
      protocol: an 8 MB chunk completes at a time, and the private session URL plus the
@@ -13059,29 +13372,9 @@
     gdriveArmed=false;gdriveSyncing=true;setLibraryDriveStatus('');syncUi('☁ syncing…');
     try{
       var token=await gdriveGetToken(interactive===true);
-      var files=await gdriveListAll(token),fileId=null,ownCopy=false;
-      files.some(function(f){if(f.name===GDRIVE_FILE){fileId=f.id;ownCopy=!!(gdriveOwnVersion&&f.version!==undefined&&String(f.version)===gdriveOwnVersion&&f.id===gdriveOwnFile);return true;}return false;});
+      var mergeLibrary=function(){return gdriveMergeLibrary(token);};
+      var files=navigator.locks?await navigator.locks.request('phloem-drive-manifest',mergeLibrary):await mergeLibrary();
       libraryDriveRestoreArmed=false;libraryDriveRestoreMessage='';
-      if(fileId&&!ownCopy){
-        var got=await fetch('https://www.googleapis.com/drive/v3/files/'+fileId+'?alt=media',{headers:{Authorization:'Bearer '+token}});
-        if(!got.ok){var readErr=new Error('Drive library download failed ('+got.status+')');if(got.status===401)readErr.auth=true;throw readErr;}
-        var remote;try{remote=await got.json();}catch(parseError){throw new Error('The Drive library could not be read safely. Phloem did not overwrite it.');}
-        if(!remote||!Array.isArray(remote.chapters))throw new Error('The Drive library has an unexpected format. Phloem did not overwrite it.');
-        if(mergeState(remote)){persist(false);renderShelf();updateReviewBadge();}
-      }
-      await repairDuplicateStorage();
-      var payload=JSON.stringify({chapters:await chaptersForSync(),deleted:state.deleted||{},merged:state.merged||{},categoryOrder:state.categoryOrder||[],categoryOrderUpdatedAt:state.categoryOrderUpdatedAt||0,readingLists:state.readingLists,researchProfile:state.researchProfile}),up;
-      if(ownCopy&&payload===gdriveOwnPayload)up={ok:true,json:function(){return Promise.resolve({id:fileId,version:gdriveOwnVersion});}};
-      else if(fileId){
-        up=await fetch('https://www.googleapis.com/upload/drive/v3/files/'+fileId+'?uploadType=media&fields=id,version',{method:'PATCH',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:payload});
-      }else{
-        var boundary='phloem'+now();
-        var body='--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify({name:GDRIVE_FILE,parents:['appDataFolder']})+'\r\n--'+boundary+'\r\nContent-Type: application/json\r\n\r\n'+payload+'\r\n--'+boundary+'--';
-        up=await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,version',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'multipart/related; boundary='+boundary},body:body});
-      }
-      if(!up.ok){gdriveOwnVersion='';gdriveOwnPayload='';var upErr=new Error('Drive upload failed ('+up.status+')');if(up.status===401)upErr.auth=true;throw upErr;}
-      // Remember this device's own upload, so the next pass need not download and merge it again.
-      var uploaded=null;try{uploaded=await up.json();}catch(e){}gdriveOwnVersion=uploaded&&uploaded.version!==undefined?String(uploaded.version):'';gdriveOwnFile=uploaded&&uploaded.id||fileId||'';gdriveOwnPayload=gdriveOwnVersion?payload:'';
       byId('gdriveStatus').textContent='Library synced — checking original files…';
       var roam=await gdriveRoamPdfs(token,files);
       if(roam.failed)scheduleSyncRetry();
@@ -13095,7 +13388,7 @@
       /* A token Google no longer honors is not the user's problem: drop it and take
          one more lap with a fresh sign-in before reporting anything. */
       if(e&&e.auth){gdriveToken=null;gdriveSaveAuth();if(!retried){gdriveSyncing=false;return gdriveSync(interactive,true);}}
-      if(!(e&&/GDRIVE_(SIGN_IN_REQUIRED|NOT_CONFIGURED|CANCELLED)/.test(e.code||'')))scheduleSyncRetry();
+      if(!(e&&(e.driveHistoryPending||/GDRIVE_(SIGN_IN_REQUIRED|NOT_CONFIGURED|CANCELLED)/.test(e.code||''))))scheduleSyncRetry();
       if (e && e.code === 'GDRIVE_SIGN_IN_REQUIRED') { gdriveNeedsSignIn = true; fillSettings(); }
       var reason=e.message||'Drive sync failed';
       setLibraryDriveStatus(reason);
@@ -13106,8 +13399,6 @@
     }
     gdriveSyncing=false;renderLibraryDrive();
   }
-  // The Drive twin of iCloudOwnTag: the file version of this device's last upload.
-  var gdriveOwnVersion='',gdriveOwnFile='',gdriveOwnPayload='';
   async function connectGoogleDrive() {
     if (gdriveConnecting) return;
     gdriveConnecting = true;
@@ -13216,9 +13507,11 @@
     Object.keys(inc.merged||{}).forEach(function(dropId){var keepId=inc.merged[dropId];if(!keepId||dropId===keepId)return;if(state.merged[dropId]!==keepId){state.merged[dropId]=keepId;changed=true;}if(find(dropId))queueDuplicateStorage(keepId,dropId);});
     Object.keys(inc.deleted||{}).forEach(function(id){if((inc.deleted[id]||0)>(state.deleted[id]||0)){state.deleted[id]=inc.deleted[id];changed=true;}});
     var kept=state.chapters.filter(function(ch){if(!state.deleted[ch.id])return true;var keepId=resolvedPaperId(ch.id);if(keepId!==ch.id)queueDuplicateStorage(keepId,ch.id);else deletePdf(ch.id);changed=true;return false;});if(kept.length!==state.chapters.length)state.chapters=kept;
+    var openNotesChanged=false;
     (inc.chapters||[]).forEach(function(remote){
       if(!remote||!remote.id||state.deleted[remote.id])return;normalize(remote,{foldValidationNow:foldValidationNow});var local=find(remote.id);
       if(!local){state.chapters.push(remote);if(remote.kind==='pdf')saveDerivedSoon(remote);changed=true;return;}
+      if(mergeTypedNotes(local,remote)){changed=true;if(local.id===currentId)openNotesChanged=true;}
       if(mergePdfInk(local,local,remote))changed=true;remote.pdfInk=local.pdfInk;remote.pdfInkDeleted=local.pdfInkDeleted;
       /* Sticky notes merge note by note on both paths below. An older version keeps them
          when it takes a newer copy but drops them when its own copy is newer, so when the
@@ -13258,6 +13551,7 @@
     if(migrateReviewWorkspaceLabels(state,true))changed=true;
     var exact=duplicateGroups(state.chapters,true);if(exact.length){collapseDuplicateGroups(exact);changed=true;}
     if(currentId&&state.deleted[currentId]){var resolved=resolvedPaperId(currentId);if(find(resolved)){currentId=resolved;try{localStorage.setItem(LAST_OPEN_KEY,resolved);}catch(e){}}else{currentId=null;pdfDoc=null;if(!byId('readerPage').classList.contains('hidden'))showPage('libraryPage');}}
+    if(openNotesChanged&&currentId)refreshSyncedNoteEditors();
     if(changed&&currentId&&typeof renderReadingKeeps==='function')renderReadingKeeps();
     if(changed&&currentId&&typeof renderPdfStickies==='function'){renderPdfStickies();syncStickyEditor();}
     if(changed&&typeof renderReadingExcerpts==='function')renderReadingExcerpts();

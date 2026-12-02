@@ -48,6 +48,11 @@ html.phloem-native.phloem-ai-region-unavailable #mAsk {
   display: none !important;
 }
 
+/* The five actions available before AI is enabled share a single column. */
+html.phloem-native:is(.phloem-ai-region-pending, .phloem-ai-region-restricted, .phloem-ai-region-unavailable) {
+  --selection-action-columns: 1;
+}
+
 /* The shared dialog also imports .phloem-review files. Leave the confirmation
    button visible in that mode, where the download control has class hidden. */
 html.phloem-native .native-review-share:has(#reviewShareDownload:not(.hidden)) #reviewSharePrimary {

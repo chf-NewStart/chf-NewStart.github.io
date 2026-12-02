@@ -133,6 +133,29 @@ async function selectIn(page, index, from, to, touch) {
   }, { index, from, to, touch });
   await page.waitForFunction(() => !document.getElementById('selectionCard').classList.contains('hidden'));
 }
+const passageActions = [
+  ['Look up term', 'Explain passage'], ['Ask AI', 'For my research'],
+  ['Copy text', 'Save to Clips'], ['To workspace', 'Park question']
+];
+async function checkActionRows(page, name, expectedRows) {
+  const layout = await page.locator('#selectionSecondary').evaluate(grid => {
+    const rows = new Map(), widths = [], heights = [];
+    for (const button of grid.querySelectorAll('button')) {
+      if (!button.offsetWidth) continue;
+      const rect = button.getBoundingClientRect(), top = Math.round(rect.top);
+      if (!rows.has(top)) rows.set(top, []);
+      rows.get(top).push({ left: rect.left, label: button.innerText.trim() });
+      widths.push(rect.width);
+      heights.push(rect.height);
+    }
+    const labels = [...rows].sort(([a], [b]) => a - b).map(([, row]) =>
+      row.sort((a, b) => a.left - b.left).map(button => button.label));
+    return { labels, widths, heights };
+  });
+  check(name, JSON.stringify(layout.labels) === JSON.stringify(expectedRows) &&
+    Math.max(...layout.widths) - Math.min(...layout.widths) <= 1 &&
+    Math.min(...layout.widths, ...layout.heights) >= 44, layout);
+}
 const state = page => page.evaluate(() => JSON.parse(localStorage.getItem('readingRoom.v1')));
 const answerShown = page => page.waitForFunction(() => !document.getElementById('lookupCard').classList.contains('hidden') && document.getElementById('lookupTitle').textContent === 'For your research' &&
   !document.getElementById('lookupResearchKeep').classList.contains('hidden'), null, { timeout: 8000 });
@@ -156,13 +179,7 @@ const lines = page => page.evaluate(() => [...document.querySelectorAll('#lookup
       await page.waitForFunction(() => document.querySelectorAll('#textDocument .original').length === 4 && !document.getElementById('readerPage').classList.contains('hidden'));
 
       await selectIn(page, 1, 0, 60);
-      const tiles = await page.evaluate(() => {
-        const box = id => document.getElementById(id).getBoundingClientRect(), grid = box('selectionSecondary');
-        return { research: box('selectionResearch'), define: box('selectionExplain'), park: box('selectionParkQuestion'), clips: box('selectionSaveExcerpt'), grid, label: document.querySelector('#selectionResearch span').textContent };
-      });
-      check('the selection card offers For my research as a seventh action', tiles.label === 'For my research' && tiles.research.width > 0, tiles.label);
-      check('it spans a slim row of its own, so the six tiles keep their size', tiles.research.width > tiles.define.width * 2.5 && tiles.research.top >= tiles.park.bottom && tiles.research.height <= tiles.define.height && Math.abs(tiles.clips.width - tiles.define.width) < 1,
-        { research: Math.round(tiles.research.width), define: Math.round(tiles.define.width), height: Math.round(tiles.research.height) });
+      await checkActionRows(page, 'the passage menu has four balanced rows of two actions', passageActions);
       check('the selection card still fits the screen', await page.evaluate(() => { const r = document.getElementById('selectionCard').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }));
 
       await page.click('#selectionResearch');
@@ -296,7 +313,7 @@ const lines = page => page.evaluate(() => [...document.querySelectorAll('#lookup
       await context.close();
     }
 
-    /* 3. A phone: the seventh action waits under More without crowding it. */
+    /* 3. Both the phone overflow and saved-highlight menus fit the available width. */
     {
       const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
       const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: ENGINE !== 'webkit' ? true : undefined, userAgent: IPHONE, serviceWorkers: 'block' });
@@ -309,18 +326,17 @@ const lines = page => page.evaluate(() => [...document.querySelectorAll('#lookup
       await selectIn(page, 1, 0, 40, true);
       check('the phone row offers lookup, highlighting, chat, copying and More', JSON.stringify(await page.locator('#selectionPhoneRow button span').allTextContents()) === JSON.stringify(['Look up term', 'Highlight', 'Ask AI', 'Copy text', 'More']) && !(await page.locator('#selectionResearch').isVisible()));
       await page.click('#selectionPhoneMore');
-      const phone = await page.evaluate(() => {
-        const box = id => document.getElementById(id).getBoundingClientRect(), shown = [...document.querySelectorAll('#selectionSecondary > button')].filter(b => b.offsetParent).map(b => b.id);
-        return { shown, research: box('selectionResearch'), meaning: box('selectionMeaning'), park: box('selectionParkQuestion'), card: box('selectionCard'), height: innerHeight };
-      });
-      check('More shows it as a full-width row below the three tiles, which keep one row', JSON.stringify(phone.shown) === JSON.stringify(['selectionMeaning', 'selectionSaveExcerpt', 'selectionParkQuestion', 'selectionResearch']) &&
-        Math.abs(phone.meaning.top - phone.park.top) < 1 && phone.research.top >= phone.park.bottom && phone.research.width > phone.meaning.width * 2.5, phone);
-      check('it is a full touch target and the card stays on screen', phone.research.height >= 44 && phone.card.top >= 0 && phone.card.bottom <= phone.height, phone);
+      await checkActionRows(page, 'More groups the four remaining actions into two equal pairs',
+        [['Explain passage', 'For my research'], ['Save to Clips', 'Park question']]);
       await page.evaluate(() => window.__replies.push('USE | Methods | cite in related work as a precedent for diurnal dFBA.'));
       await page.click('#selectionResearch');
       await answerShown(page);
       const card = await page.evaluate(() => document.getElementById('selectionCard').getBoundingClientRect());
       check('the answer opens in the card on a phone, on screen', JSON.stringify(await lines(page)) === JSON.stringify(['Use it for|Methods']) && card.top >= 0 && card.bottom <= 844);
+      await page.click('#lookupClose');
+      await page.click('#selectionAddNote');
+      await page.locator('#selectionNote').waitFor();
+      await checkActionRows(page, 'the saved-highlight menu has four equal pairs on a phone', passageActions);
       check('no page errors on a phone', errors.length === 0, errors.join('; '));
       await context.close();
     }
@@ -428,6 +444,8 @@ const lines = page => page.evaluate(() => [...document.querySelectorAll('#lookup
       await selectIn(page, 1, 0, 40);
       const hidden = await page.evaluate(() => ({ button: getComputedStyle(document.getElementById('selectionResearch')).display, settings: getComputedStyle(document.getElementById('researchSettingsSection')).display, meaning: getComputedStyle(document.getElementById('selectionMeaning')).display }));
       check('in the China mainland storefront the button and its settings are hidden, like What does it mean?', hidden.button === 'none' && hidden.settings === 'none' && hidden.meaning === 'none', hidden);
+      await checkActionRows(page, 'the restricted native menu gives each remaining action its own row',
+        [['Look up term'], ['Copy text'], ['Save to Clips'], ['To workspace'], ['Park question']]);
       await page.evaluate(() => window.__storefront({ countryCode: 'CAN', storefrontKnown: true, cloudAIAllowed: true }));
       await page.waitForFunction(() => !document.documentElement.classList.contains('phloem-ai-region-restricted'));
       check('where cloud AI is allowed it shows', await page.locator('#selectionResearch').isVisible());

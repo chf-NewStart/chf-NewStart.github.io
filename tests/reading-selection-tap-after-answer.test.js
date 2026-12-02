@@ -38,7 +38,7 @@ function seed(paras) {
   localStorage.setItem('readingRoom.v1', JSON.stringify({ chapters: [{ id: 'tap-paper', kind: 'text', title: 'Taps after an answer', fr: paras.join('\n\n'), notes: {}, pageNotes: {}, tags: [], questions: [], textHighlights: [], addedAt: stamp, updatedAt: stamp }], deleted: {}, merged: {}, savedAt: stamp }));
   localStorage.setItem('readingRoom.lastOpen.v1', 'tap-paper');
   // "What does it mean?" answers on this device, scripted, so no network is needed.
-  window.LanguageModel = { availability: async () => 'available', create: async () => ({ prompt: async () => 'In plain words, the passage says something specific about export.', destroy() {} }) };
+  window.LanguageModel = { availability: async () => 'available', create: async () => ({ prompt: async () => window.__longAnswer || 'In plain words, the passage says something specific about export.', destroy() {} }) };
   const clip = { writeText: async text => { window.__copied = text; } };
   try { Object.defineProperty(navigator, 'clipboard', { value: clip, configurable: true }); } catch (e) {}
 }
@@ -149,7 +149,18 @@ async function closeSheets(page) {
       await page.goto(origin + '/reading.html', { waitUntil: 'load' });
       await page.waitForFunction(() => document.body.classList.contains('phone-ui') && document.querySelectorAll('#textDocument .original').length === 6);
 
+      const longAnswer = 'The passage says something specific about export.\n\n' + PARAS.join(' ') + '\n\nThis is the last line.';
+      await page.evaluate(answer => { window.__longAnswer = answer; }, longAnswer);
       await answerOpen(page, 3, true);
+      const metrics = await page.locator('#lookupDefinition').evaluate(answer => {
+        const style = getComputedStyle(answer), panel = document.getElementById('selectionCard').getBoundingClientRect();
+        const start = answer.getBoundingClientRect().top;
+        return { size: parseFloat(style.fontSize), line: parseFloat(style.lineHeight),
+          text: answer.textContent, startVisible: start >= panel.top && start + parseFloat(style.lineHeight) * 2 <= panel.bottom };
+      });
+      check('opening Explain shows readable first lines and preserves the entire answer', metrics.size >= 20 &&
+        metrics.line >= metrics.size * 1.5 && metrics.startVisible && metrics.text === longAnswer);
+      await page.evaluate(() => { delete window.__longAnswer; });
       await page.click('#selectionPhoneRow [data-phone-proxy="selectionCopy"]');
       await page.waitForTimeout(150);
       check('the phone row\'s Copy copies on the first tap while an answer is open', (await page.evaluate(() => window.__copied || '')).startsWith('Leaf area index') && await answerClosed(page));

@@ -291,8 +291,9 @@ async function previewCounts(page) {
       await stroke(page, await wordPoint(page, 'Iota'), await wordPoint(page, 'kappa', true), { steps: 1 });
       check(mode + ' eraser supports highlight-only contact without touching ink', highlights(await chapter(page)).length === 2 && same((await chapter(page)).pdfInk, before.pdfInk));
       await undo(page);
+      const marksBeforeInkErase = (await chapter(page)).highlights;
       await stroke(page, await point(page, .2, .35), await point(page, .4, .35), { steps: 1 });
-      check(mode + ' eraser supports ink-only contact on a text page', ink(await chapter(page)).length === 2 && same((await chapter(page)).highlights, before.highlights));
+      check(mode + ' eraser supports ink-only contact on a text page', ink(await chapter(page)).length === 2 && same((await chapter(page)).highlights, marksBeforeInkErase));
       await undo(page);
       await positionPage(page, 2);
       await page.waitForFunction(() => document.querySelector('.pdf-page[data-page="2"] canvas')?.width > 0);

@@ -4,7 +4,25 @@ The one place to see where Phloem stands and what's next. Every session that cha
 Phloem (by hand or by a scheduled task) updates this file in the same push. Newest first
 under **Log**. Keep it short; link to commits and files instead of copying them.
 
-## Now (2026-11-26)
+## Now (2026-12-09)
+
+- **Phloem for Mac 1.0.1 (67) uploaded; TestFlight on Mac is blocked on Apple's side (branch
+  `codex/phloem-mac-1.0`).** Main (reader v259–v264) merged in at `4447c7b`; 1.0.1 (67) is `744fed8` (66 had
+  already been uploaded on Dec 8). Built as `apps/mac/README.md` says: archive with `CODE_SIGNING_ALLOWED=NO`, sign the
+  frameworks and app with `--options runtime`, export with cloud signing. The store-signed copy has
+  `flags=0x10000(runtime)` on the app and `Capacitor.framework`, the fix for 1.0 (62)'s App Review crash. App Store
+  Connect shows 67 Validated, non-exempt encryption No, minimum macOS 12.0, in Internal Testers and friends2.
+  **Every TestFlight install of macOS 66 and 67 on this Mac fails** with "The requested app is not available or doesn't
+  exist": `POST testflight.apple.com/v2/…/apps/6813510395/builds/<id>/install` returns HTTP 404 (TestFlight server code
+  200, app not found) before anything downloads. The list, build details and push notification all work. Removing the
+  iPad copy (`/Applications/App.app`, 1.2.11 (61)) changed nothing. No Mac build (63–67) has ever installed. The last
+  TestFlight install of any Phloem build was iOS 1.2.11 (58) on 2026-11-19. This matches the 2026 wave on Apple's
+  forums (threads 813703, 857429, 835530) that only Apple has fixed. **Apple Developer Support case 103038589250** was
+  filed by Codex on 2026-12-09. Do not rebuild or re-sign to chase this: 67 needs no change. **Next:** once Apple
+  fixes it, install 67 from TestFlight and check it opens. Then put 67 on the macOS version (the rejected 1.0 record,
+  renumbered 1.0.1) and submit.
+
+## Earlier (2026-11-26)
 
 - **Workspace › More › Export PDF, v258 (web and iPad 1.2.11 (61)). Goes live on houfu72.com with this push
   (2026-11-26).** Codex wrote it on 2026-11-24 as v255 in `phloem-workspace-export`, for local app builds 59 and 60

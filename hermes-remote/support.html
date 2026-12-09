@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Hermes Remote: Support</title>
+  <link rel="canonical" href="https://houfu72.com/hermes-remote/support.html">
+  <style>
+    :root { color-scheme: light dark; font: 17px/1.65 system-ui, -apple-system, BlinkMacSystemFont, sans-serif; color: #24262b; background: #f4f3ef; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 28px 24px 48px; }
+    main { max-width: 680px; margin: 0 auto; }
+    .eyebrow { color: #2f4fb3; font-size: .8rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+    h1 { font-size: clamp(1.8rem, 6vw, 2.5rem); line-height: 1.15; margin: 12px 0 16px; }
+    h2 { font-size: 1.15rem; line-height: 1.35; margin: 32px 0 10px; }
+    p, ul, ol { margin: 12px 0; }
+    li + li { margin-top: 8px; }
+    a { color: #2f4fb3; text-underline-offset: 3px; overflow-wrap: anywhere; }
+    a:focus-visible { outline: 3px solid #2f4fb3; outline-offset: 4px; }
+    code { font: .9em ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+    nav { border-top: 1px solid #c9c6bc; margin-top: 32px; padding-top: 18px; }
+    .meta { font-size: .85rem; color: #5d6068; }
+    @media (prefers-color-scheme: dark) {
+      :root { color: #e8e8ea; background: #15171c; }
+      .eyebrow, a { color: #9db4ff; }
+      nav { border-color: #3a3d46; }
+      .meta { color: #a3a6af; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="eyebrow">Hermes Remote</p>
+    <h1>Help with Hermes Remote.</h1>
+    <p>Hermes Remote is an iPhone and iPad app for your own Hermes Agent. Sign in to the Hermes dashboard on your own computer, or try the demo on your device.</p>
+
+    <h2>Try the offline demo</h2>
+    <p>On the sign-in screen, tap <strong>Try the demo</strong>. You can explore sample chats, approvals and automations on your device without an account, a Hermes server or an internet connection. To connect to your own Hermes later, go to <strong>More</strong> and tap <strong>Exit demo</strong>.</p>
+
+    <h2>What you need for your own Hermes</h2>
+    <ul>
+      <li>An iPhone or iPad on iOS or iPadOS 18 or later.</li>
+      <li>Hermes Agent running on your computer, with its dashboard turned on and password sign-in set up.</li>
+      <li>A way for the device to reach the dashboard over HTTPS. The usual one is Tailscale on both the computer and the device, with Tailscale Serve giving the dashboard an address like <code>https://your-mac.your-tailnet.ts.net</code>.</li>
+    </ul>
+
+    <h2>Signing in</h2>
+    <ol>
+      <li>Turn Tailscale on, on the device and on the computer, and make sure the computer is awake.</li>
+      <li>Under <strong>Your Mac</strong>, enter the dashboard's address, for example <code>your-mac.your-tailnet.ts.net</code>. The app adds <code>https://</code> for you.</li>
+      <li>Enter the dashboard's username and password.</li>
+    </ol>
+
+    <h2>If sign-in fails</h2>
+    <ul>
+      <li><strong>"Can't reach ..."</strong> The device couldn't connect. Check that Tailscale is on at both ends, that the computer is awake and that the dashboard is running. Opening the same address in Safari on the device is a quick test.</li>
+      <li><strong>"iOS won't connect to ... over plain http://"</strong> iOS blocks most unencrypted connections, and that includes Tailscale's <code>100.x.y.z</code> addresses and <code>http://</code> addresses ending in <code>.ts.net</code>. Use the <code>https://</code> address that Tailscale Serve gives your computer.</li>
+      <li><strong>"Wrong username or password."</strong> These are the dashboard's own username and password, the ones you use on its website.</li>
+      <li><strong>"This dashboard doesn't offer password sign-in."</strong> Set up password sign-in in Hermes, then try again.</li>
+      <li><strong>"The server sent something unexpected ..."</strong> The address answered, but not as a Hermes dashboard. Check the address.</li>
+      <li><strong>"This address forwards to a different one ..."</strong> The app won't send your password on to a second address. Enter the address the dashboard really lives at.</li>
+      <li><strong>"... couldn't save the password to its Keychain."</strong> Unlock the device and sign in again.</li>
+    </ul>
+
+    <h2>Approvals and questions</h2>
+    <p>When your agent wants to run something risky, or asks you something, a card appears in the chat. If the chat isn't open, a banner at the top takes you to it.</p>
+    <ul>
+      <li>The card shows the whole command. A very long one is cut short with a <strong>Show whole command</strong> button, and the choices that allow it stay off until you have shown the whole command once. Deny always works.</li>
+      <li><strong>Always</strong> allows similar commands in every future run, so the app asks you to confirm it.</li>
+      <li>If you see "Hermes had already settled that question", the question was closed before your answer arrived. An earlier tap may have gone through, or it timed out. Look at the chat to see what happened.</li>
+    </ul>
+
+    <h2>Chats that look stuck</h2>
+    <p>Check <strong>More</strong>: it shows whether the app is connected and whether the gateway is running. Pull down to refresh. Your chats live on your Hermes, so nothing is lost if the app is closed or the connection drops.</p>
+
+    <h2>Report a problem</h2>
+    <p class="contact">Email Houfu Chen at <a href="mailto:houfuchen0702@gmail.com?subject=Hermes%20Remote%20support">houfuchen0702@gmail.com</a>.</p>
+    <p>Please include:</p>
+    <ul>
+      <li>Your device model and iOS or iPadOS version.</li>
+      <li>The app's version and build, from More, then About Hermes Remote.</li>
+      <li>Your Hermes version, from More under Your Mac.</li>
+      <li>What you were doing, what you expected, and the exact words of any message you saw.</li>
+    </ul>
+    <p>Never send your password. A screenshot helps, but cover your address and anything private in the chat first.</p>
+
+    <h2>About</h2>
+    <p>Hermes Remote is an independent app by Houfu Chen. It isn't made by, affiliated with or endorsed by Nous Research. Hermes Agent is open-source software by Nous Research under the MIT license.</p>
+    <p class="meta">Support information updated December 1, 2026.</p>
+    <nav aria-label="Related information"><a href="privacy.html">Privacy policy</a></nav>
+  </main>
+</body>
+</html>

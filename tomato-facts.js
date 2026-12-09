@@ -17,6 +17,18 @@
     const facts = [
         {
             tag: "HISTORY",
+            title: "Bees have been making honey for 100 million years",
+            fact: "Fossil bees in amber from the Cretaceous show wax-producing, nectar-feeding anatomy essentially unchanged today. Honey found in archaeological sites remains identifiable — and sometimes still edible.",
+            detail: "Honey's shelf life comes from the same chemistry bees evolved to protect larvae: low water, high acid, peroxide from an enzyme. The jar is a preservative that preserves itself."
+        },
+        {
+            tag: "HISTORY",
+            title: "The first 'photograph' of a plant cell was drawn from cork",
+            fact: "Robert Hooke's 1665 Micrographia named the 'cell' from thin shavings of cork under a microscope — he saw the empty walls of dead cells and thought of monks' cells. Biology's founding word is architecture.",
+            detail: "Hooke estimated 1,259 million cells per cubic inch of cork. His counting logic was sound; the number was not bad for 1665."
+        },
+        {
+            tag: "HISTORY",
             title: "The Eiffel Tower grows ~15 cm taller in summer",
             fact: "Thermal expansion lengthens the iron lattice on hot days — measurable, and even visible in old photographs. The tower also leans slightly away from the sun, the sunlit side expanding more.",
             detail: "Engineers accounted for this in 1889: the bolts and joints are designed with the movement budget built in from day one."

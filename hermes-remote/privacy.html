@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Hermes Remote: Privacy</title>
+  <link rel="canonical" href="https://houfu72.com/hermes-remote/privacy.html">
+  <style>
+    :root { color-scheme: light dark; font: 17px/1.65 system-ui, -apple-system, BlinkMacSystemFont, sans-serif; color: #24262b; background: #f4f3ef; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 28px 24px 48px; }
+    main { max-width: 680px; margin: 0 auto; }
+    .eyebrow { color: #2f4fb3; font-size: .8rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+    h1 { font-size: clamp(1.8rem, 6vw, 2.5rem); line-height: 1.15; margin: 12px 0 16px; }
+    h2 { font-size: 1.15rem; line-height: 1.35; margin: 32px 0 10px; }
+    p, ul, ol { margin: 12px 0; }
+    li + li { margin-top: 8px; }
+    a { color: #2f4fb3; text-underline-offset: 3px; overflow-wrap: anywhere; }
+    a:focus-visible { outline: 3px solid #2f4fb3; outline-offset: 4px; }
+    code { font: .9em ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+    nav { border-top: 1px solid #c9c6bc; margin-top: 32px; padding-top: 18px; }
+    .meta { font-size: .85rem; color: #5d6068; }
+    @media (prefers-color-scheme: dark) {
+      :root { color: #e8e8ea; background: #15171c; }
+      .eyebrow, a { color: #9db4ff; }
+      nav { border-color: #3a3d46; }
+      .meta { color: #a3a6af; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="eyebrow">Hermes Remote</p>
+    <h1>Privacy.</h1>
+    <p class="meta">Effective December 1, 2026</p>
+    <p>Hermes Remote is an iPhone and iPad app for using your own Hermes Agent, the open-source AI agent you run on your own computer.</p>
+
+    <h2>What the developer receives</h2>
+    <p>Your chats, photos, credentials and activity on your Hermes server go directly to the server you choose. The developer does not receive them. The app has no developer accounts, analytics, advertising, tracking or third-party SDKs. If you choose to email support, the developer receives the message you send.</p>
+
+    <h2>What the app sends, and where</h2>
+    <p>When you sign in, Hermes Remote connects to the dashboard address you enter. It sends the following information to that server.</p>
+    <ul>
+      <li>Your dashboard username and password, when you sign in. If the session later expires, the app signs in again by itself with the saved password.</li>
+      <li>The messages you write and any photos you choose to attach.</li>
+      <li>Your answers when Hermes asks something: allowing or denying a command, answering a question, or typing a password or secret it asked for.</li>
+      <li>The actions you take, such as picking a model, running or pausing an automation, or restarting the gateway.</li>
+    </ul>
+    <p>It reads your chats, automations, logs, status and usage figures from the same Hermes, to show them to you.</p>
+    <p>Dashboard pages you choose to open under <strong>More</strong> display your Hermes dashboard’s own website in a web view. Hermes Remote doesn't control what those pages load. Depending on your Hermes and the theme or font you pick in it, they may fetch fonts (for example from Google Fonts), images or other content from other websites, and a link you tap on one of those pages can open another website, as it would in a browser. Those websites' own privacy policies apply.</p>
+    <p>You can also choose to open the app’s support or privacy page at houfu72.com. These website visits do not include your Hermes address, dashboard credentials or chat history. The pages have no developer analytics. GitHub Pages hosts them and logs visitors’ IP addresses for security. <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection">GitHub Pages data collection</a>.</p>
+    <p>The connection to your Hermes is encrypted (HTTPS) unless you type an <code>http://</code> address yourself. iOS refuses most of those, including Tailscale's <code>100.x.y.z</code> addresses.</p>
+    <p>Your Hermes may pass your messages and photos on to the AI services you set up in it. Those services are chosen by you, in Hermes, and their own privacy policies apply. Hermes Remote never contacts them itself.</p>
+
+    <h2>What stays on your device</h2>
+    <ul>
+      <li><strong>Your password.</strong> It is kept in the device's Keychain, marked for this device only, so it isn't copied to iCloud Keychain or to another device. If iOS offers to save the password in the Passwords app and you accept, that copy is kept by Apple's Passwords under your own settings.</li>
+      <li><strong>Your settings.</strong> The Hermes address, your username, your theme and your favourite models are kept in the app's preferences.</li>
+      <li><strong>Your sign-in session.</strong> A session cookie from your Hermes keeps you signed in. The dashboard pages opened inside the app get that session in memory only, and it is discarded when the page closes.</li>
+    </ul>
+    <p>The app doesn't keep a copy of your chats. It loads them from your Hermes when you open them, and it doesn't keep a cache of what it loaded on disk.</p>
+    <p>The app reads a photo only when you pick one to attach. It never asks for access to your photo library.</p>
+    <p>The optional demo runs locally and uses sample chats and actions without connecting to a server.</p>
+
+    <h2>Signing out and removing your data</h2>
+    <p><strong>Sign out</strong> (More, at the bottom) deletes the saved password from the Keychain and ends the session. The Hermes address stays filled in for next time.</p>
+    <p>Deleting the app removes its settings. Sign out first: iOS can keep a Keychain entry after an app is deleted.</p>
+    <p>Your chats, files, logs and settings live on your own Hermes. Manage or delete them there.</p>
+
+    <h2>Children</h2>
+    <p>The app isn't directed at children.</p>
+
+    <h2>Who makes it</h2>
+    <p>Hermes Remote is an independent app by Houfu Chen. It isn't made by, affiliated with or endorsed by Nous Research.</p>
+
+    <h2>Contact</h2>
+    <p>Privacy questions: <a href="mailto:houfuchen0702@gmail.com">houfuchen0702@gmail.com</a>. If you write in, your email is used only to answer you.</p>
+    <p class="meta">Changes to this policy will be posted on this page with a new date.</p>
+    <nav aria-label="Related information"><a href="support.html">Support</a></nav>
+  </main>
+</body>
+</html>

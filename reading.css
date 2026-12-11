@@ -1132,7 +1132,6 @@
     .zen-popout-option { min-width: 68px; min-height: 44px; padding: 6px 10px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid transparent; border-radius: 11px; background: transparent; color: var(--muted); font-size: .68rem; font-weight: 700; }
     .zen-popout-option:hover, .zen-popout-option:focus-visible { border-color: var(--line); background: var(--surface-2); color: var(--ink); }
     .zen-popout-option[aria-pressed="true"] { border-color: color-mix(in srgb, var(--accent) 42%, var(--line)); background: var(--accent-soft); color: var(--ink); }
-    .zen-popout-option span:first-child { font-size: .9rem; letter-spacing: -.12em; }
     .zen-action-menu { width: min(220px, calc(100vw - 76px)); max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); padding: 5px; display: flex; flex-direction: column; gap: 2px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
     .zen-action-menu .zen-tool { display: block; width: 100%; }
     .zen-action-menu .zen-menu-action { z-index: auto; width: 100%; min-height: 44px; height: 44px; padding: 0 12px; flex: none; justify-content: flex-start; gap: 10px; border-color: transparent; border-radius: 10px; background: transparent; opacity: 1; backdrop-filter: none; color: var(--ink); font-size: 1rem; }
@@ -1176,8 +1175,10 @@
     }
     .zen-exit:hover, .zen-exit:focus-visible, .zen-exit:active { opacity: 1; color: var(--ink); }
     /* Still hands mean the reader is reading: the floating circles sink to a shadow
-       of themselves, video-player style, and any movement or touch wakes them. They
-       stay tappable while faded so one tap still exits — never a wake-then-tap dance. */
+       of themselves, video-player style, and any movement or touch wakes them (except, with
+       the guide on, a mouse carrying it or a scroll of the paper away from the rail: see
+       zenReadingMotion). They stay tappable while faded so one tap still exits — never a
+       wake-then-tap dance. */
     body.zen.zen-idle .zen-exit { opacity: .08; }
     /* The current layout is a quiet, readable anchor even when the rail rests. */
     body.zen #zenLayout { opacity: .88; }
@@ -1190,8 +1191,15 @@
     body.zen .zen-dock.popout-open > .zen-exit, body.zen .zen-dock.find-open > .zen-exit, body.zen.zen-idle .zen-dock > .zen-tool.popout-open > .zen-exit { opacity: .72; }
     .zen-tool.popout-open > .zen-exit { border-color: color-mix(in srgb, var(--accent) 36%, var(--line)); background: color-mix(in srgb, var(--surface) 94%, transparent); color: var(--ink); }
     body.zen.zen-idle .zen-action-menu .zen-menu-action:not(:disabled) { opacity: 1; }
-    /* When the guide is on, its accent shows through even at rest opacity. */
-    .zen-guide { font-size: .78rem; }
+    /* Guide is a page dimmed above and below one clear band, captioned like Listen and Contents
+       (Houfu: the old ▰ glyph was "not very distinguishable" on the rail). */
+    .guide-icon { width: 19px; height: 19px; flex: none; }
+    .zen-dock .zen-guide { flex-direction: column; gap: 1px; border-radius: 13px; }
+    .zen-guide-caption { font: 700 8px/1 var(--sans); letter-spacing: -.02em; }
+    .zen-guide-toggle .guide-icon { width: 18px; height: 18px; }
+    .context-btn .guide-icon { width: 15px; height: 15px; }
+    /* Guide controls fade out when the reader goes back to the paper (see stepAsideZenGuideMenu). */
+    .zen-guide-menu.stepping-aside { opacity: 0; transition: opacity .18s ease; }
     .zen-find { font-size: 1.05rem; }
     .zen-find.active { border-color: color-mix(in srgb, var(--accent) 42%, var(--line)); background: color-mix(in srgb, var(--surface) 94%, transparent); color: var(--accent); opacity: .72; }
     .zen-paper { font-size: .78rem; }
@@ -1205,8 +1213,11 @@
     /* Keep the immediate correction affordance discoverable after a mark, even
        when the rest of the quiet reader rail fades. */
     body.zen.zen-idle #zenUndo:not(:disabled) { opacity: .46; }
+    /* When the guide is on, its accent shows through even at rest opacity. */
     .zen-guide.active { color: var(--accent); opacity: .55; }
     .zen-guide.active:hover, .zen-guide.active:focus-visible { color: var(--accent); }
+    /* A mouse carrying the guide lets the rail rest, so the guide that is on stays findable there. */
+    body.zen.zen-idle .zen-guide.active { opacity: .46; }
     #zenAnnotate.active { border-color: color-mix(in srgb, var(--accent) 42%, var(--line)); background: var(--accent-soft); color: var(--ink); opacity: .72; }
     body.zen.zen-idle #zenAnnotate.active { opacity: .46; }
     .zen-marker.active { border-color: color-mix(in srgb, var(--marker-current-color) 68%, var(--line)); background: var(--marker-current-color); color: #20272d; opacity: .74; }

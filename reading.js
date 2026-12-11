@@ -4641,6 +4641,7 @@
   }
   function closeZenPopouts(returnFocus){
     var openTrigger=null,closed=false;
+    keepZenGuideMenu();
     [['zenGuide','zenGuideMenu','zenGuideTool'],['zenAnnotate','zenAnnotateMenu','zenAnnotateTool'],['zenMore','zenMoreMenu','zenMoreTool'],['zenLayout','zenLayoutMenu','zenLayoutTool'],['zenPhoneText','zenTextMenu','zenMoreTool']].forEach(function(parts){
       var trigger=byId(parts[0]),menu=byId(parts[1]),tool=byId(parts[2]);
       if(!menu.classList.contains('hidden')){closed=true;if(!openTrigger)openTrigger=trigger;}
@@ -4706,13 +4707,95 @@
   byId('zenGuide').onclick=function(){toggleZenPopout('zenGuide','zenGuideMenu','zenGuideTool');};
   // Turning the guide off from its controls also folds them away; the dimness slider has nothing to dim.
   byId('zenGuideToggle').onclick=function(){byId('focusBtn').onclick();if(!comfort.focus)closeZenPopouts(true);zenWake();};
+  /* Guide controls are for tuning the guide, not for reading beside. Once the reader goes back
+     to the paper they fade away, so the rail can rest too (Houfu: "this side panel stays on"):
+     at once on a scroll of the paper or a reading key, and 2.4 s after a mouse leaves them
+     unless it comes back. A finger already closes them by touching the paper. */
+  var zenGuideMenuTimer=0,zenGuideMenuHover=false,zenGuideMenuLeaving=false;
+  function zenGuideMenuOpen(){return !byId('zenGuideMenu').classList.contains('hidden');}
+  function keepZenGuideMenu(){clearTimeout(zenGuideMenuTimer);zenGuideMenuTimer=0;zenGuideMenuLeaving=false;byId('zenGuideMenu').classList.remove('stepping-aside');}
+  function stepAsideZenGuideMenu(delay,reading){
+    // Once the controls are on their way out, only a return to them (keepZenGuideMenu) stops it:
+    // a trackpad's stream of wheel events, a held arrow key, or a mouse leaving them mid-fade
+    // must not restart the clock (they would flicker back).
+    if(zenGuideMenuLeaving||byId('zenGuideMenu').classList.contains('stepping-aside'))return;
+    keepZenGuideMenu();
+    if(!zenOn||!zenGuideMenuOpen())return;
+    zenGuideMenuLeaving=!!reading;
+    zenGuideMenuTimer=setTimeout(function(){
+      zenGuideMenuTimer=0;zenGuideMenuLeaving=false;
+      // A slider still held, or (unless a scroll of the paper or a reading key started this) a
+      // mouse over the controls or focus in them, means they are still in use. The focus a press
+      // moves onto them is dropped (dropZenGuideMouseFocus), so focus still in them came from the
+      // keyboard or assistive technology (or a release the page never saw).
+      if(!zenOn||!zenGuideMenuOpen()||zenDockPointerId!==null)return;
+      if(!reading&&(zenGuideMenuHover||byId('zenGuideMenu').contains(document.activeElement)))return;
+      // That focus (a scroll of the paper closes them anyway) goes back to Guide, as Escape takes
+      // it, instead of dropping onto the page with the control it was on.
+      var menu=byId('zenGuideMenu'),stepAway=function(){closeZenPopouts(menu.contains(document.activeElement));};
+      if(matchMedia('(prefers-reduced-motion: reduce)').matches){stepAway();return;}
+      menu.classList.add('stepping-aside');
+      zenGuideMenuTimer=setTimeout(function(){zenGuideMenuTimer=0;if(menu.classList.contains('stepping-aside'))stepAway();},180);
+    },delay);
+  }
+  byId('zenGuideTool').addEventListener('pointerenter',function(e){if(e.pointerType!=='mouse')return;zenGuideMenuHover=true;keepZenGuideMenu();});
+  byId('zenGuideTool').addEventListener('pointerleave',function(e){if(e.pointerType!=='mouse')return;zenGuideMenuHover=false;stepAsideZenGuideMenu(2400,false);});
+  byId('zenGuideTool').addEventListener('pointerdown',keepZenGuideMenu);
+  // Chrome focuses a button a mouse presses; Safari does not. Guide and its controls must not keep
+  // that focus, or the next Space or arrow lands on the rail: on an option or a slider it counts as
+  // a key in the controls and keeps them open, and on Guide it turns into a ring that keeps the
+  // rail from resting. So the focus a press moves onto them is dropped as the press is let go,
+  // wherever that is and before any click is handled (opening or closing them, picking an option,
+  // sliding off without a click), and when a right-click opens a menu, which on a Mac swallows the
+  // release. A tap's focus (Chrome gives it only after the finger lifts) and the focus a click
+  // hands on while they are open (a label to its slider) are dropped at the click, on Guide whether
+  // it opens or closes them. Focus that a press did not move stays: an assistive technology's
+  // press (VoiceOver's, in Chrome, comes as a mouse press at the button's centre) focuses its
+  // button before it presses. So does keyboard focus, and the focus a click hands back to Guide on
+  // purpose (turning the guide off).
+  var zenFocusBeforePress=null;
+  document.addEventListener('pointerdown',function(){zenFocusBeforePress=document.activeElement;},true);
+  function dropZenGuideMouseFocus(){var focused=document.activeElement;if(focused&&focused!==document.body&&focused!==zenFocusBeforePress&&byId('zenGuideTool').contains(focused)&&!focused.matches(':focus-visible'))focused.blur();}
+  document.addEventListener('pointerup',function(e){if(e.pointerType!=='touch')dropZenGuideMouseFocus();},true);
+  byId('zenGuideTool').addEventListener('contextmenu',dropZenGuideMouseFocus);
+  byId('zenGuideTool').addEventListener('click',function(e){if(e.detail>0&&(zenGuideMenuOpen()||byId('zenGuide').contains(e.target)))dropZenGuideMouseFocus();});
+  // A slider dragged out past the controls and released there starts the same countdown. The
+  // release can still be aimed at the slider, so ask what is under the pointer instead.
+  document.addEventListener('pointerup',function(e){
+    if(e.pointerType!=='mouse'||!zenOn||!zenGuideMenuOpen())return;
+    var under=document.elementFromPoint(e.clientX,e.clientY);
+    zenGuideMenuHover=!!(under&&byId('zenGuideTool').contains(under));
+    if(!zenGuideMenuHover&&!zenGuideMenuTimer)stepAsideZenGuideMenu(2400,false);
+  },{passive:true});
+  document.addEventListener('wheel',function(e){if(zenOn&&zenGuideMenuOpen()&&e.target.closest&&e.target.closest('#documentPane,#paneSpotlight'))stepAsideZenGuideMenu(0,true);},{passive:true});
+  document.addEventListener('keydown',function(e){
+    if(!zenOn||!zenGuideMenuOpen()||!/^( |PageUp|PageDown|ArrowUp|ArrowDown|ArrowLeft|ArrowRight|Home|End)$/.test(e.key))return;
+    // In the PDF view Shift with ← or → puts the guide on one half (see the reader's keydown), a
+    // guide adjustment like the ones in these controls, so they stay for it. In Reader view the key
+    // leaves the guide alone (the browser may extend a selection with it), and they stay all the same.
+    if(e.shiftKey&&(e.key==='ArrowLeft'||e.key==='ArrowRight'))return;
+    // A key with the focus in the controls (a slider, an option reached by Tab) leaves them open:
+    // a slider takes its own arrows, and beside an option the reader's keydown may still move the
+    // paper. Anywhere else, the rail's own buttons included, these keys mean the reader is back at
+    // the paper, so the controls step aside: in the PDF view the reader's keydown scrolls or turns
+    // it with them, whatever modifier is held; in Reader view it takes Space, and the browser moves
+    // the paper with the others only from inside it. Home and End are only ever the browser's, so
+    // they count only with the focus in the paper (a link there, or in Chrome the paper itself,
+    // reached by Tab), the one place they can scroll it from: from the rail they do nothing.
+    var target=e.target;
+    if((e.key==='Home'||e.key==='End')&&!(target.closest&&target.closest('#documentPane')))return;
+    if(byId('zenGuideMenu').contains(target)||/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)||target.isContentEditable||target.closest&&target.closest('dialog,#notebook,#comfortBar,#findBar,#workspacePanel,#stickyEditor'))return;
+    stepAsideZenGuideMenu(0,true);
+  });
   function zenMarkerAction(returnTarget){if(pdfWriteMode)setPdfWriteMode(false);closeZenPopouts(true);if(pendingSelection){commitPendingHighlight();setHighlightToolbarOpen(true,returnTarget);}else setHighlightToolbarOpen(!highlightToolbarOpen(),returnTarget);zenWake();}
   byId('zenMarker').onclick=function(){zenMarkerAction(byId('zenAnnotate'));};
-  byId('zenWorkspaceMarker').onclick=function(){zenMarkerAction(this);};
+  // Night, Contents and this highlighter sit on the rail itself, not in a popout: they close an
+  // open one without handing the focus to its trigger (Guide would ring at the next reading key).
+  byId('zenWorkspaceMarker').onclick=function(){closeZenPopouts(false);zenMarkerAction(this);};
   byId('zenPaperAppearance').onclick=function(){closeZenPopouts(true);cyclePaperAppearance();};
   byId('zenTheme').onclick=function(){closeZenPopouts(true);byId('themeBtn').onclick();};
   byId('zenNightLight').onclick=function(){closeZenPopouts(true);setNightLight(!comfort.nightLight);};
-  byId('zenNightDock').onclick=byId('nightLightTopBtn').onclick=function(){closeZenPopouts(true);setNightLight(!comfort.nightLight);};
+  byId('zenNightDock').onclick=byId('nightLightTopBtn').onclick=function(){closeZenPopouts(false);setNightLight(!comfort.nightLight);};
   byId('zenFind').onclick=function(){closeZenPopouts(false);toggleFindBar(undefined,false,byId('zenMore'));zenWake();};
   byId('zenRefresh').onclick=refreshPhloem;
 
@@ -5554,7 +5637,18 @@
       document.body.classList.add('zen-idle');
     },3200);
   }
-  ['pointermove','pointerdown','wheel','touchstart','keydown'].forEach(function(type){document.addEventListener(type,zenWake,{passive:true});});
+  /* A mouse carrying the reading guide across the paper, or a scroll of the paper under a guide
+     that is on, is reading rather than reaching for the rail: the rail keeps resting unless the
+     pointer comes near it. Clicks, taps and keys still wake it, and so does the mouse when the
+     guide is off or pinned (a pinned guide does not follow it). */
+  function zenReadingMotion(e){
+    if(!comfort.focus||!(e.target&&e.target.closest&&e.target.closest('#documentPane,#paneSpotlight')))return false;
+    if(e.type==='pointermove'){if(e.pointerType!=='mouse'||comfort.guideLock||voiceGuideOwns()||bookCurlOwned)return false;}
+    else if(e.type!=='wheel')return false;
+    var rail=byId('zenDock').getBoundingClientRect();
+    return e.clientX<rail.left-56||e.clientY>rail.bottom+56;
+  }
+  ['pointermove','pointerdown','wheel','touchstart','keydown'].forEach(function(type){document.addEventListener(type,function(e){if(!zenReadingMotion(e))zenWake();},{passive:true});});
   byId('zenDock').addEventListener('pointerdown',function(event){zenDockPointerId=event.pointerId;zenWake();},{passive:true});
   ['pointerup','pointercancel'].forEach(function(type){document.addEventListener(type,function(event){if(event.pointerId===zenDockPointerId){zenDockPointerId=null;zenWake();}},{passive:true});});
   // A mouse can leave the window before its release reaches this document.
@@ -6927,7 +7021,10 @@
     },title,page);
   }
   byId('tocBtn').onclick=function(){renderToc();byId('tocDialog').showModal();};
-  byId('zenContents').onclick=byId('zenPhoneContents').onclick=openContents;
+  // Contents on the rail closes an open popout without handing it the focus (see zenWorkspaceMarker);
+  // from a phone's More, the focus goes back to More as before.
+  byId('zenContents').onclick=function(){closeZenPopouts(false);openContents();};
+  byId('zenPhoneContents').onclick=openContents;
   function jumpToParagraph(index){
     var ch=find(currentId);if(!ch)return;
     if(temporaryNotebookMode())toggleSheet(false);
@@ -8589,7 +8686,8 @@
     if(e.key.toLowerCase()==='f'&&!e.metaKey&&!e.ctrlKey&&!e.altKey){e.preventDefault();toggleReaderFullscreen();return;}
     if(e.key.toLowerCase()==='g'&&!e.metaKey&&!e.ctrlKey&&!e.altKey){e.preventDefault();byId('focusBtn').onclick();return;}
     if(e.key.toLowerCase()==='c'&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&readerMode==='pdf'&&pdfDoc){e.preventDefault();cycleColumnZoom();return;}
-    if(e.key.toLowerCase()==='t'&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&contentsAvailable()){e.preventDefault();openContents();return;}
+    // T closes an open popout as Contents on the rail does: its button gets the focus back only if the focus was in it.
+    if(e.key.toLowerCase()==='t'&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&contentsAvailable()){e.preventDefault();closeZenPopouts(!!(e.target.closest&&e.target.closest('.zen-popout')));openContents();return;}
     if(e.key==='Backspace'&&readerMode==='pdf'&&linkReturnSpot){e.preventDefault();returnFromLink();return;}
     if(e.key===' '&&!e.shiftKey&&pagedPdfFlow()){
       e.preventDefault();byId('nextPage').click();return;
@@ -12377,7 +12475,7 @@
      visual record. */
   byId('aiUseGuide').onclick=function(){
     var ch=find(currentId);if(!ch)return;
-    if(!comfort.focus||!byId('paneSpotlight').classList.contains('placed')){byId('aiStatus').textContent='Turn on the reading guide (▰) and rest it on a passage first.';return;}
+    if(!comfort.focus||!byId('paneSpotlight').classList.contains('placed')){byId('aiStatus').textContent='Turn on the reading guide and rest it on a passage first.';return;}
     var band=byId('guideBand').getBoundingClientRect();
     if(!band.width||!band.height){byId('aiStatus').textContent='The guide is not on the paper right now.';return;}
     var text='',label='Guide area',thumb='';

@@ -36,9 +36,9 @@
   <meta name="apple-mobile-web-app-title" content="Phloem">
   <link rel="preload" href="/fonts/houfu-hand.woff2" as="font" type="font/woff2" crossorigin>
   <meta name="theme-color" content="#f3f0e8">
-  <link rel="stylesheet" href="/reading.css?v=264">
-  <link rel="stylesheet" href="/reading-fold.css?v=264">
-  <link rel="stylesheet" href="/reading-workspace.css?v=264">
+  <link rel="stylesheet" href="/reading.css?v=265">
+  <link rel="stylesheet" href="/reading-fold.css?v=265">
+  <link rel="stylesheet" href="/reading-workspace.css?v=265">
 </head>
 <body class="library-view">
   <header class="masthead">
@@ -545,7 +545,7 @@
             <div class="context-row">
               <button class="soft-button context-btn" id="aiUseCurrent" type="button">⌖ Page</button>
               <button class="soft-button context-btn" id="aiUseSelection" type="button">✂ Selection</button>
-              <button class="soft-button context-btn" id="aiUseGuide" type="button">▰ Guide</button>
+              <button class="soft-button context-btn" id="aiUseGuide" type="button"><svg class="guide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 9V5.5A2.5 2.5 0 0 1 7 3h10a2.5 2.5 0 0 1 2.5 2.5V9ZM4.5 15v3.5A2.5 2.5 0 0 0 7 21h10a2.5 2.5 0 0 0 2.5-2.5V15Z" fill="currentColor" fill-opacity=".3" stroke="none"/><rect x="4.5" y="3" width="15" height="18" rx="2.5"/><path d="M8 12h8"/></svg>Guide</button>
             </div>
             <div class="ai-drop" id="aiDrop" tabindex="0">Paste or drop a screenshot<br><button class="text-button" id="aiFileBtn" type="button">or choose an image</button></div>
             <input class="hidden" type="file" id="aiFile" accept="image/*">
@@ -749,9 +749,9 @@
         <button class="zen-exit phone-bar-button phone-listen" id="zenPhoneListen" type="button" aria-label="Listen: read this paper aloud" aria-pressed="false" data-phone-label="Listen"><svg class="phone-icon phone-icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg><svg class="phone-icon phone-icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5.5h3.5v13H7zM13.5 5.5H17v13h-3.5z"/></svg></button>
         <button class="zen-exit phone-bar-button" id="zenPhoneFind" type="button" aria-label="Find in this paper" aria-controls="findBar" data-phone-label="Find"><svg class="phone-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21H11"/><path d="M13 3l5 5v3"/><circle cx="16" cy="16" r="3.2"/><path d="M18.4 18.4 21 21"/></svg></button>
         <div class="zen-tool" id="zenGuideTool">
-          <button class="zen-exit zen-guide" id="zenGuide" type="button" aria-expanded="false" aria-controls="zenGuideMenu" aria-haspopup="true" aria-label="Reading guide off. Open guide controls" title="Guide controls (G toggles)">▰</button>
+          <button class="zen-exit zen-guide" id="zenGuide" type="button" aria-expanded="false" aria-controls="zenGuideMenu" aria-haspopup="true" aria-label="Reading guide off. Open guide controls" title="Guide controls (G toggles)"><svg class="guide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 9V5.5A2.5 2.5 0 0 1 7 3h10a2.5 2.5 0 0 1 2.5 2.5V9ZM4.5 15v3.5A2.5 2.5 0 0 0 7 21h10a2.5 2.5 0 0 0 2.5-2.5V15Z" fill="currentColor" fill-opacity=".3" stroke="none"/><rect x="4.5" y="3" width="15" height="18" rx="2.5"/><path d="M8 12h8"/></svg><span class="zen-guide-caption" aria-hidden="true">Guide</span></button>
           <div class="zen-popout zen-guide-menu hidden" id="zenGuideMenu" role="group" aria-label="Reading guide controls">
-            <button class="zen-popout-option zen-guide-toggle" id="zenGuideToggle" type="button" aria-pressed="false"><span aria-hidden="true">▰</span><span id="zenGuideToggleLabel">Guide off</span></button>
+            <button class="zen-popout-option zen-guide-toggle" id="zenGuideToggle" type="button" aria-pressed="false"><svg class="guide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 9V5.5A2.5 2.5 0 0 1 7 3h10a2.5 2.5 0 0 1 2.5 2.5V9ZM4.5 15v3.5A2.5 2.5 0 0 0 7 21h10a2.5 2.5 0 0 0 2.5-2.5V15Z" fill="currentColor" fill-opacity=".3" stroke="none"/><rect x="4.5" y="3" width="15" height="18" rx="2.5"/><path d="M8 12h8"/></svg><span id="zenGuideToggleLabel">Guide off</span></button>
             <div class="zen-guide-modes" role="group" aria-label="Reading guide shape">
               <button class="zen-popout-option" type="button" data-zen-guide-orientation="row" aria-pressed="true" title="One line at a time">Rows</button>
               <button class="zen-popout-option" type="button" data-zen-guide-orientation="column" aria-pressed="false" title="Top to bottom, then right to left">Columns</button>
@@ -807,7 +807,7 @@
             <button class="zen-exit zen-theme zen-menu-action" id="zenTheme" data-label="Theme" type="button" aria-label="Switch to night reading" title="Night reading">☾</button>
             <button class="zen-exit zen-night zen-menu-action phone-only" id="zenNightLight" data-label="Night light" type="button" aria-pressed="false" aria-label="Night light: a reading lamp over the page in a dark room" title="Night light"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 21h8M10 21v-6l-4-5 5-6"/><path d="M11 4l5.5 3.2-2.2 3.8L8.8 7.8z"/><path d="M15.2 10.6l2.3 4.6M14 10.2l-1.4 5"/></svg></button>
             <button class="zen-exit zen-menu-action" id="zenSettings" data-label="Reading settings" type="button" aria-haspopup="dialog" aria-controls="comfortBar" aria-expanded="false" aria-label="Open reading settings"><span aria-hidden="true">⚙</span></button>
-            <button class="zen-exit zen-menu-action phone-only" id="zenPhoneGuide" data-label="Reading guide" type="button" aria-controls="zenGuideMenu" aria-label="Reading guide"><span aria-hidden="true">▰</span></button>
+            <button class="zen-exit zen-menu-action phone-only" id="zenPhoneGuide" data-label="Reading guide" type="button" aria-controls="zenGuideMenu" aria-label="Reading guide"><svg class="guide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 9V5.5A2.5 2.5 0 0 1 7 3h10a2.5 2.5 0 0 1 2.5 2.5V9ZM4.5 15v3.5A2.5 2.5 0 0 0 7 21h10a2.5 2.5 0 0 0 2.5-2.5V15Z" fill="currentColor" fill-opacity=".3" stroke="none"/><rect x="4.5" y="3" width="15" height="18" rx="2.5"/><path d="M8 12h8"/></svg></button>
             <button class="zen-exit zen-menu-action phone-only" id="zenPhoneLayout" data-label="Page layout" type="button" aria-controls="zenLayoutMenu" aria-label="Page layout"><span aria-hidden="true">▤</span></button>
             <button class="zen-exit zen-menu-action phone-only" id="zenPhoneWorkspace" data-label="Workspace" type="button" aria-controls="workspacePanel" aria-label="Open the Workspace"><span aria-hidden="true">▦</span></button>
             <button class="zen-exit zen-menu-action phone-only" id="zenPhoneUndo" data-label="Undo highlight" type="button" aria-label="Undo the last highlight" disabled><span aria-hidden="true">↶</span></button>
@@ -1288,25 +1288,25 @@
       if(!hadController||reloading)return;
       refresh();
     });
-    navigator.serviceWorker.register('/reading-sw.js?v=264',{updateViaCache:'none'}).then(function(registration){return registration.update();}).catch(function(){});
+    navigator.serviceWorker.register('/reading-sw.js?v=265',{updateViaCache:'none'}).then(function(registration){return registration.update();}).catch(function(){});
   })();
 </script>
-<script src="/reading-ink.js?v=264" defer></script>
-<script src="/reading-stickies.js?v=264" defer></script>
-<script src="/reading-keeps.js?v=264" defer></script>
-<script src="/reading-excerpts.js?v=264" defer></script>
-<script src="/reading-excerpts-view.js?v=264" defer></script>
-<script src="/reading-lists.js?v=264" defer></script>
-<script src="/reading-shelves.js?v=264" defer></script>
-<script src="/reading-lists-view.js?v=264" defer></script>
-<script src="/reading-voice.js?v=264" defer></script>
-<script src="/reading-workspace.js?v=264" defer></script>
-<script src="/reading-workspace-viewport.js?v=264" defer></script>
-<script src="/reading-workspace-view.js?v=264" defer></script>
-<script src="/reading-workspace-pdf.js?v=264" defer></script>
-<script src="/reading-folds.js?v=264" defer></script>
-<script src="/reading-pdf-projection.js?v=264" defer></script>
-<script src="/reading-fold-view.js?v=264" defer></script>
-<script src="/reading.js?v=264" defer></script>
+<script src="/reading-ink.js?v=265" defer></script>
+<script src="/reading-stickies.js?v=265" defer></script>
+<script src="/reading-keeps.js?v=265" defer></script>
+<script src="/reading-excerpts.js?v=265" defer></script>
+<script src="/reading-excerpts-view.js?v=265" defer></script>
+<script src="/reading-lists.js?v=265" defer></script>
+<script src="/reading-shelves.js?v=265" defer></script>
+<script src="/reading-lists-view.js?v=265" defer></script>
+<script src="/reading-voice.js?v=265" defer></script>
+<script src="/reading-workspace.js?v=265" defer></script>
+<script src="/reading-workspace-viewport.js?v=265" defer></script>
+<script src="/reading-workspace-view.js?v=265" defer></script>
+<script src="/reading-workspace-pdf.js?v=265" defer></script>
+<script src="/reading-folds.js?v=265" defer></script>
+<script src="/reading-pdf-projection.js?v=265" defer></script>
+<script src="/reading-fold-view.js?v=265" defer></script>
+<script src="/reading.js?v=265" defer></script>
 </body>
 </html>

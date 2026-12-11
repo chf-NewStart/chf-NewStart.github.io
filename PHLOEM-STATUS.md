@@ -4,7 +4,91 @@ The one place to see where Phloem stands and what's next. Every session that cha
 Phloem (by hand or by a scheduled task) updates this file in the same push. Newest first
 under **Log**. Keep it short; link to commits and files instead of copying them.
 
-## Now (2026-11-26)
+## Now (2026-12-10)
+
+- **Guide icon and Guide controls, v265 (web). Goes live on houfu72.com with this push (2026-12-10). Not in the
+  iPad app yet: its newest build, 1.2.11 (61), bundles v258 (Waiting for Review since 2026-11-26, manual release),
+  and 1.2.10 (57, v253) is the one on sale on iPads and Apple-silicon Macs, so v259–v265 reach the app with its
+  next build.** Houfu, from a screenshot of the Zen reader in Chrome on a Mac with the guide on: the Guide icon "is not
+  very distinguishable", and "this side panel stays on a bit".
+  (1) **Icon.** The rail's Guide button was the text glyph ▰ at .78rem with no caption, between captioned Listen,
+  Night, Scroll and Contents. It is now an SVG (`.guide-icon`: a page dimmed above and below one clear band, the
+  guide itself) with a **Guide** caption, drawn at 19 px like its neighbours. The same icon replaces ▰ in the Guide
+  controls' on/off row, a phone's More › Reading guide, and Discuss › Start with › Guide; that panel's hint no longer
+  names the glyph. The hidden `#focusBtn` and `#touchGuide` keep ▰.
+  (2) **Guide controls step aside.** `#zenGuideMenu` closed only on a click or tap elsewhere (the paper, another rail
+  button), Escape, Guide, turning the guide off, or a shortcut that opens another panel (/ or Cmd/Ctrl+F for Find, T
+  for Contents), and while it was open the rail never rested (`zenWake` skips idle with a popout open); reading on a
+  Mac with the mouse and trackpad, nothing closed it. Now (`stepAsideZenGuideMenu` in `reading.js`) they fade out
+  (0.18 s; with reduced motion they just close) on a scroll of the paper or a reading key (Space, Page Up/Down, the
+  arrows, with or without Option, Cmd or Ctrl; not Shift with ← or →, which in the PDF view puts the guide on one
+  half; they stay for those in Reader view too, and so in an EPUB, where they leave the guide alone; Home and End
+  only with the focus in the paper, the one place they can scroll it from) pressed anywhere but in the controls, a
+  text field or a panel with its own keys (a dialog, the Notebook, Reading settings, Find, the Workspace, a sticky
+  note), and 2.4 s after a mouse leaves them (a slider dragged off them and let go counts) unless it comes back. A
+  mouse on them or focus in them (from the keyboard or assistive technology) holds off that countdown, and focus in
+  them holds off reading keys too; a scroll of the paper closes them even then and hands that focus back to Guide, as
+  Escape does. A slider still held holds off all three. Once they begin to fade, only the mouse coming back or a
+  press on them stops it; more scrolls, a held key or the mouse leaving mid-fade do not start it over, which would
+  make them flicker. **Focus.** Chrome focuses a button a mouse presses (Safari does not), and the next Space or
+  arrow turns that focus into a ring. On the rail a ring keeps the rail awake (v264 too, for example after a second
+  click on Guide closes them), and on one of their options the key would count as one in the controls and keep them
+  open. Guide and its controls now drop the focus a press moved onto them as the press is let go, wherever that is,
+  when a right-click opens a menu (a Mac swallows the release), and at the click for a tap (Chrome focuses a tapped
+  button only after the finger lifts) or a click that hands it on while they are open (a label to its slider). Focus
+  that a press did not move stays, and so does keyboard focus: an assistive technology focuses its button before it
+  presses it (by Chrome's source, VoiceOver's press then comes as a mouse press at the button's centre; not tried
+  with VoiceOver itself). The focus that turning the guide off hands back to Guide stays too, until a press somewhere
+  else moves it (a click on Guide keeps it in Chrome). Six reviews found the paths: a click on Guide, a second click
+  that closes them, a press on an option that does not end in a click there (slid off, released elsewhere, a
+  right-click), a scroll that dropped keyboard focus, assistive technology's focus once the mouse had been used, a
+  tap on Guide that closes them, and T (Contents) after a mouse opened them. An earlier try at the
+  assistive-technology path kept the focus of any press with no position: VoiceOver's press has one, and a mouse let
+  go in the top-left corner of a fullscreen screen has none. Night, Contents (on the rail or by T) and the Workspace
+  highlighter now close the controls without handing Guide the focus (Chrome still leaves its own focus on the
+  clicked button, as on v264 for every rail button). Still as on v264: a pick in the Layout, More or Annotate popouts
+  hands the focus to its button, and the next reading key rings it and keeps the rail awake until a click on the
+  paper (both engines); a press held through a window switch can leave Chrome's focus on Guide (a ring that keeps the
+  rail awake) or on one of their options, which then keeps them open through reading keys and the countdown until a
+  scroll of the paper, a click or Escape; Space on a rail button reached by Tab starts the crawl (in the Page and
+  Book layouts, turns the page) instead of pressing it, and the arrows move the paper beside an option (the reader's
+  own keydown). In Reader view the arrows and Page keys close them too, though there they move the paper only with
+  the focus in it. On touch they close as before: a tap on the paper closes them, and no timer does.
+  (3) **The rail rests while you read with the guide.** With the guide on, a mouse carrying it across the paper and a
+  scroll of the paper (pinned or not) no longer wake the rail (`zenReadingMotion`); the rail wakes when the pointer
+  comes within 56 px of it, on a click, a tap or a key, as before on any mouse move with the guide off or pinned (a
+  pinned guide does not follow the mouse), and on any scroll with the guide off. Safari follows a scroll with a mouse
+  move of its own, so there a scroll under a pinned guide still wakes the rail a moment later. Before, every mouse
+  move woke it, so with the guide following the mouse it was almost never at rest. While it rests, the Guide button
+  of a guide that is on stays at .46, as Undo, Annotate, the highlighter and Listen do while they are in use, so the
+  rail stays findable (Reader view has no layout button to mark it). **Houfu: say if the rail should wake on every
+  move again** (Open questions).
+  Tests: new `tests/reading-guide-controls-step-aside.test.js` (README entry), 22 checks; it passes in Chromium and
+  WebKit, four times each, and so does `reading-guide-pen-controls` (Chromium; it skips WebKit). Taken out one at a
+  time, 40 of 43 parts of the change fail it in at least one engine (five focus parts only in Chromium, the engine
+  that focuses a pressed or tapped button). The other three are backups neither engine needs: the hover test inside
+  the countdown (a mouse that comes back has already called it off), the slider-release listener (both engines send a
+  leave when a dragged slider is let go off the controls), and the keyboard-focus test when a press's focus is
+  dropped (in either engine's default settings, the focus a press moves never shows as keyboard focus). All 165
+  reader tests in Chromium, before the review fixes: 157 pass; reading-cloud-auto-sync, reading-gdrive-unreachable,
+  reading-split-undo-browser, reading-sync-own-copy, reading-workspace-lasso-browser (a restored highlight gains
+  `restoredAt`) and reading-workspace-paper-edge (1024×420 times out) fail on v264 (cc43ed6) too, and
+  reading-book-curl-showthrough and reading-vertical-book-flow pass when rerun alone (the Mac was under heavy load).
+  With the review fixes, which act only on the rail and the T shortcut, the 63 tests that touch the rail or the guide
+  (the other 102 were not rerun): in each engine all pass but reading-split-undo-browser and
+  reading-workspace-paper-edge, which fail the same way on v264. Some passed only when rerun alone: reading-pdf-ink
+  (in Chromium a WebKit run held its fixed port; in WebKit one timed check of pen ink, which this change does not
+  touch), and reading-book-guide in WebKit once `CHROME_PATH` is unset (the runner hands it Chrome's path).
+  reading-zen-compact-browser fails in WebKit as often on v264 as on the branch, always at the same line (alone and
+  alternating, over three rounds: the branch failed 5 runs of 7, v264 6 of 7).
+  Not tried on a real iPad, in the Mac app or on an Android device.
+
+- **v259–v264 (2026-12-01 and 12-02) went live without entries here;** their commit messages on `main` are the
+  record (a real sample paper and Drive sync controls in the library, merged typed notes and safer Drive saves,
+  merged passage highlights and exact look-ups, Wikimedia thumbnails, passage actions in rows, easier passage
+  explanations). They are in no app build yet.
+
+## Earlier (2026-11-26)
 
 - **Workspace › More › Export PDF, v258 (web and iPad 1.2.11 (61)). Goes live on houfu72.com with this push
   (2026-11-26).** Codex wrote it on 2026-11-24 as v255 in `phloem-workspace-export`, for local app builds 59 and 60
@@ -1086,6 +1170,11 @@ Outputs (local, untracked, in the main checkout's `output/`):
 
 ## Open questions for Houfu
 
+- **Should the rail wake on every mouse move again? (v265, 2026-12-10)** With the guide on, a mouse carrying it
+  across the paper, or a scroll of the paper, no longer wakes the Zen rail; the pointer near the rail, a click, a tap
+  or a key does, and a guide that is on keeps its Guide button at .46 meanwhile. If the rail feels hidden,
+  `zenReadingMotion` in `reading.js` is the one place to change.
+
 - **Fixed in v256 (2026-11-25), live on houfu72.com since 2026-11-26; see Earlier (2026-11-25).** Was:
   **Reader view restores its place only after the PDF has loaded**, so leaving a paper in that window saves page 1
   and fraction 0, and on a Drive or iCloud download the reader sits at the top meanwhile. Each app start also overwrites
@@ -1140,6 +1229,10 @@ Outputs (local, untracked, in the main checkout's `output/`):
 
 ## Log
 
+- **2026-12-10 v265:** Guide is a captioned page-and-band icon (the rail, its controls, a phone's More, Discuss);
+  Guide controls fade away once the reader goes back to the paper, and with the guide on the rail rests while the
+  mouse carries it (see Now).
+- **2026-12-01/02 v259–v264:** live on the web without entries here (see Now); in no app build yet.
 - **2026-11-26 1.2.11 (61) submitted:** Waiting for Review with reader v258, manual release (Houfu: "Works, submit it").
 - **2026-11-26 1.2.11 (61):** v258 on TestFlight, not submitted.
 - **2026-11-26 v258 Find keys:** Cmd/Ctrl+F opens Phloem's Find (a second press in its field is the browser's), and

@@ -529,6 +529,37 @@ popouts, the Workspace, the highlighter (via ✎ and the Highlight button beside
 Workspace), the pen (via ✎), and Find, Reading settings and the Notebook (via •••). Run
 with `PHLOEM_BROWSER=webkit` too.
 
+`reading-guide-controls-step-aside.test.js` covers Houfu's "the guide icon is not very
+distinguishable" and "this side panel stays on": Guide is a captioned icon (19 px, like Listen)
+on the rail, in its controls, on a phone's More and in Discuss, with its accessible name
+unchanged. Guide controls stay while a mouse rests on them (a scroll there too), survive a
+mouse that leaves and returns within 2.4 s or comes back while they fade, and fade away after
+it (a slider dragged off them and let go counts as leaving); a press on them stops a step-aside
+on its way. A scroll of the paper closes them at once, and a trackpad's stream of small
+scrolls, or a mouse leaving mid-fade, fades them once without flicker (a fade, not a cut; with
+reduced motion a scroll closes them at once, timed against the countdown). ArrowDown, Space and
+PageDown close them right after a click on Guide, and ArrowDown, again and again or held, after
+a click on an option, before the keys stop, because the focus a mouse press moves onto Guide or
+an option is dropped (Chrome focuses a pressed button and Safari does not, so the focus checks
+bite in Chromium); the rail then rests again with no focus ring, the Guide that is on still
+showing at .46. Neither a second click on Guide that closes them, a press that slides off an
+option or Guide, a right-click, nor a click on a slider's label leaves focus behind, and a
+slider still held keeps them through a key. Night, the Workspace highlighter and Contents (on a
+paper with bookmarks, from the rail or by T after a mouse opened them) close them without
+handing the focus to Guide. Focus moved in without a pointer, by its own click or by an
+assistive technology's press as Chrome builds it (a focus, then a mouse press at the button's
+centre), stays where it lands, on an option or on Guide; on an option it keeps them when a
+mouse leaves and goes back to Guide on a scroll of the paper. Shift with ← or → (placing the
+guide), and Home and End from the rail, keep them; End from inside the paper (where it moves
+it) and an arrow with Option close them. Keyboard focus in them keeps them, through a mouse on
+a slider, a reading key and a mouse passing by, and Escape or a scroll of the paper closes them
+back onto Guide; reopened from the keyboard after a step-aside they show fully; keyboard focus
+on Guide alone does not keep them once a mouse leaves; turning the guide off closes them and
+hands the focus back to Guide as before. With the guide on, a mouse carrying it, or a scroll of
+the paper, lets the rail rest, coming near the rail wakes it, and so does a mouse once the
+guide is pinned. On an iPad no timer closes them and a tap on the paper does, and a tap on
+Guide, opening or closing them, leaves no focus there. Run it with `PHLOEM_BROWSER=webkit` too.
+
 `reading-workspace-fast-ink.test.js` covers writing speed on a full Workspace (Galaxy tablet
 feedback): the stroke being written draws in its own layer above the saved ink, a pen lift
 adds one path without re-reading every saved stroke, and the eraser tests only nearby

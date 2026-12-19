@@ -65,6 +65,19 @@ test('either tracking mode can extend the daily streak, but only once per day', 
   }
 });
 
+test('finishing after one or two rounds earns daily credit without changing a three-round best', () => {
+  const date = new Date(2026, 10, 3);
+  const one = D.record(D.emptyState(), 'track', 100, date, 'easy', 1);
+  assert.equal(one.state.streak.count, 1);
+  assert.deepEqual(one.state.best, {});
+  const full = D.record(one.state, 'track', 56, date, 'hard', 3);
+  const two = D.record(full.state, 'track', 100, date, 'hard', 2);
+  assert.equal(two.newBest, false);
+  assert.deepEqual(two.state.best, { trackHard: 56 });
+  assert.equal(two.state.plays.track, 3);
+  assert.equal(two.state.streak.count, 1);
+});
+
 test('saved state from storage is cleaned before use', () => {
   assert.deepEqual(D.normalize(null), D.emptyState());
   const s = D.normalize({ best: { ink: 140, nope: 3, track: 'x' }, streak: { count: 2.7, last: '2026-11-03' } });

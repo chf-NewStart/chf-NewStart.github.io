@@ -42,6 +42,11 @@ to touch a claimed file, write your request under **Requests** below instead.
 
 ## Log
 
+- 2026-12-19 — **Track the ripe ones** shows seconds left and a green border that ripens clockwise.
+  After rounds one and two, the board shows the correct tomatoes and waits for **Next round** or **Finish here**.
+  Short games score the targets played and earn daily credit when tracking is featured. Personal bests still
+  compare all nine targets. Tested one, two and three rounds in WebKit and Chromium. Both branches remain local.
+
 - 2026-12-19 — **Track the ripe ones** now offers Easy (15 s per round) and Hard (60 s per round) with
   2, 3 and 4 targets. Only visible movement counts. During movement the game asks the screen to stay awake.
   Each mode keeps a separate best in the existing daily backup. The original 7-second best is still visible.

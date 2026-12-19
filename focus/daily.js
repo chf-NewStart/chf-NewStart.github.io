@@ -12,7 +12,7 @@
 
   const CHALLENGES = [
     { id: 'track', kind: 'focus', name: 'Track the ripe ones', label: 'Sustained tracking', time: `${TRACK_MODES.easy.seconds} or ${TRACK_MODES.hard.seconds} s per round`,
-      why: 'Remember the red tomatoes. Follow them as they turn green and move, then tap them when they stop. Track 2, then 3, then 4.',
+      why: 'Remember the red tomatoes. Follow them as they turn green and move, then tap them when they stop. Start with 2 and decide after each round whether to keep going.',
       brain: 'Parietal cortex and frontal eye fields, the spotlight network that moves and holds attention.',
       note: 'Most people can keep about four moving things in mind at once. Holding three or four through a whole round is a strong result.' },
     { id: 'ripe', kind: 'focus', name: 'Only the ripe', label: 'Steady attention', time: 'About 1 min',
@@ -89,13 +89,15 @@
   }
   // The streak counts days on which today's task was finished; it survives until the end of the following day.
   function streakOn(state, date) { const l = state.streak.last; return l === dayKey(date) || l === yesterdayKey(date) ? state.streak.count : 0; }
-  function record(state, id, value, date, mode) {
+  function record(state, id, value, date, mode, rounds = TRACK_ROUNDS.length) {
     const key = id === 'track' && mode ? TRACK_MODES[mode].key : id;
     const s = normalize(state), prev = s.best[key];
-    s.best[key] = prev == null ? value : Math.max(prev, value);
+    // Finishing early counts for the day. Compare bests only over the same nine targets.
+    const eligible = id !== 'track' || rounds === TRACK_ROUNDS.length;
+    if (eligible) s.best[key] = prev == null ? value : Math.max(prev, value);
     s.plays[id] = (s.plays[id] || 0) + 1;
     if (challengeFor(date).id === id && s.streak.last !== dayKey(date)) s.streak = { count: streakOn(s, date) + 1, last: dayKey(date) };
-    return { state: s, newBest: prev != null && value > prev };
+    return { state: s, newBest: eligible && prev != null && value > prev };
   }
   function rested(state, id) { const s = normalize(state); s.plays[id] = (s.plays[id] || 0) + 1; return s; }
   function addGood(state, text, why, date) {
@@ -222,10 +224,17 @@
       </section>
       <div class="daily-stage" hidden aria-live="polite">
         <div class="daily-stage-top"><h2 class="daily-title" data-r="stage-name"></h2><span class="daily-count" data-r="count"></span></div>
-        <p class="daily-prompt" data-r="prompt"></p>
+        <div class="daily-cue">
+          <p class="daily-prompt" data-r="prompt"></p>
+          <span class="track-time" data-r="track-time" role="timer" aria-live="off" hidden></span>
+        </div>
         <div class="daily-board" data-r="board"></div>
         <div class="daily-pad" data-r="pad"></div>
         <div class="daily-controls" data-r="controls"></div>
+        <div class="track-actions" data-r="round-actions" hidden>
+          <button class="button primary" type="button" data-r="next-round">Next round<span data-r="next-targets"></span></button>
+          <button class="button secondary" type="button" data-r="finish-here">Finish here</button>
+        </div>
         <button class="text-button" type="button" data-r="quit">Stop and go back</button>
       </div>
       <div class="daily-result" hidden>
@@ -244,6 +253,43 @@
     const prompt = h => { $('prompt').innerHTML = h; };
     const count = t => { $('count').textContent = t; };
     const board = () => $('board');
+    // The path starts at the top left. Its red stroke follows the same visible time as the motion.
+    function trackClock(seconds) {
+      const timer = $('track-time');
+      board().insertAdjacentHTML('beforeend', `
+        <svg class="track-ring" viewBox="0 0 25 25" aria-hidden="true" focusable="false">
+          <path d="M0 0H25V25H0Z" stroke="var(--unripe)"/>
+          <path d="M0 0H25V25H0Z" stroke="var(--tomato)"
+                data-r="track-elapsed" pathLength="100" stroke-dasharray="100 100" stroke-dashoffset="100"/>
+        </svg>`);
+      const elapsed = $('track-elapsed');
+      timer.hidden = false;
+      let shown;
+      return remaining => {
+        const left = Math.ceil(remaining / 1000);
+        if (left !== shown) {
+          shown = left;
+          timer.textContent = `${left} s left`;
+        }
+        elapsed.setAttribute('stroke-dashoffset', 100 * remaining / (seconds * 1000));
+      };
+    }
+    let pendingRound = null;
+    function roundChoice(next) {
+      $('next-targets').textContent = `${next.k} tomatoes`;
+      $('quit').hidden = true;
+      $('round-actions').hidden = false;
+      return new Promise(resolve => { pendingRound = resolve; });
+    }
+    function resolveRound(advance) {
+      if (!pendingRound) return;
+      $('round-actions').hidden = true;
+      $('quit').hidden = false;
+      pendingRound(advance);
+      pendingRound = null;
+    }
+    $('next-round').addEventListener('click', () => resolveRound(true));
+    $('finish-here').addEventListener('click', () => resolveRound(false));
     // A right or wrong answer lights the board's edge for a moment, long enough to see at a glance.
     function flash(ok) {
       const b = board(); clearTimeout(flashTimer); b.classList.remove('ok', 'bad'); b.classList.add(ok ? 'ok' : 'bad');
@@ -316,10 +362,13 @@
             }
           };
           prompt(`Remember the <em>${R.k} ripe</em> tomatoes.`); draw(); await sleep(2200); if (!alive(t)) return;
-          phase = 'move'; draw(); prompt(`Follow them for <em>${mode.seconds} seconds</em>.`); await sleep(400); if (!alive(t)) return;
-          let last = performance.now(), remaining = mode.seconds * 1000;
+          phase = 'move'; draw(); prompt('Follow them.');
+          let remaining = mode.seconds * 1000;
+          const updateClock = trackClock(mode.seconds);
+          updateClock(remaining);
+          await sleep(400); if (!alive(t)) return;
           // Background time doesn't count toward a round. The clock starts when the tomatoes move.
-          let releaseScreen;
+          let last, releaseScreen;
           const visibilityChanged = () => {
             last = performance.now();
             releaseScreen?.();
@@ -332,7 +381,8 @@
               if (!alive(t)) return res();
               if (document.hidden) return requestAnimationFrame(step);
               const elapsed = Math.max(0, now - last); last = now;
-              remaining -= elapsed;
+              remaining = Math.max(0, remaining - elapsed);
+              updateClock(remaining);
               const dt = Math.min(.05, elapsed / 1000);
               for (const b of balls) {
                 b.x += b.vx * dt; b.y += b.vy * dt;
@@ -357,6 +407,7 @@
             releaseScreen?.();
           });
           if (!alive(t)) return;
+          $('track-time').hidden = true;
           phase = 'pick'; prompt(`Tap the <em>${R.k}</em> you followed.`); draw();
           await new Promise(res => {
             const onTap = e => {
@@ -371,11 +422,17 @@
             c.addEventListener('pointerdown', onTap);
           });
           if (!alive(t)) return;
-          phase = 'reveal'; draw();
+          phase = 'reveal'; board().querySelector('.track-ring').remove(); draw();
           const h = [...picked].filter(b => b.target).length; hits += h; total += R.k; per.push(`${h}/${R.k}`);
-          prompt(h === R.k ? 'All found.' : `Found ${h} of ${R.k}. The ripe ones are showing now.`); await sleep(1600);
+          count(`Round ${ri + 1} complete`);
+          prompt(`<em>${h}/${R.k}</em> · ${h === R.k ? 'All found!' : 'The ripe ones are red again.'}`);
+          const next = TRACK_ROUNDS[ri + 1];
+          if (!next) await sleep(1600);
+          else if (!await roundChoice(next)) break;
         }
-        return { score: score.track({ hits, total }), stats: [['Found', `${hits} of ${total}`], ['By round', per.join(' · ')]] };
+        const stats = [['Found', `${hits} of ${total}`], ['Rounds', `${per.length} of ${TRACK_ROUNDS.length}`]];
+        if (per.length > 1) stats.push(['By round', per.join(' · ')]);
+        return { score: score.track({ hits, total }), rounds: per.length, stats };
       },
 
       async ripe(t) {
@@ -545,7 +602,7 @@
         b.dataset.mode = id;
         b.innerHTML = `<span class="daily-item-name">${mode.label}</span>
           <span class="track-duration">${mode.seconds} s per round</span>
-          <span class="daily-item-best">Best ${best[mode.key] ?? '—'}</span>`;
+          <span class="daily-item-best">3-round best ${best[mode.key] ?? '—'}</span>`;
         b.addEventListener('click', () => start(c, { mode: id, skipIntro: true }));
         return b;
       }));
@@ -557,7 +614,7 @@
     function bestLabel(c, best) {
       if (c.id !== 'track') return best[c.id] == null ? '' : `Best ${best[c.id]}`;
       const scores = Object.values(TRACK_MODES).filter(m => best[m.key] != null).map(m => `${m.label} ${best[m.key]}`);
-      return scores.length ? 'Best · ' + scores.join(' · ') : '';
+      return scores.length ? '3-round best · ' + scores.join(' · ') : '';
     }
     let shownDay = null;
     function renderHome(resting) {
@@ -600,11 +657,12 @@
       }
       const result = await PLAY[c.id](t, difficulty); if (!alive(t) || !result) return;
       run++;
+      const earlyFinish = difficulty && result.rounds < TRACK_ROUNDS.length;
       let newBest = false;
       if (!result.rest) {
-        const r = record(load(), c.id, result.score, startedOn, mode);
+        const r = record(load(), c.id, result.score, startedOn, mode, result.rounds);
         save(r.state); newBest = r.newBest;
-        if (difficulty) result.stats.push([`${difficulty.label} best`, r.state.best[difficulty.key]]);
+        if (difficulty && !earlyFinish) result.stats.push([`${difficulty.label} best`, r.state.best[difficulty.key]]);
       }
       $('r-name').textContent = title.toUpperCase() + (newBest ? ' · NEW BEST' : '');
       $('change-mode').hidden = !difficulty;
@@ -612,14 +670,19 @@
       $('r-score').classList.toggle('words', !!result.rest);
       $('r-stats').innerHTML = result.stats.map(([a, b]) => `<span>${esc(a)}</span><b>${esc(b)}</b>`).join('');
       $('r-stats').hidden = !result.stats.length;
-      $('r-note').textContent = c.note || ''; $('r-note').hidden = !c.note;
+      $('r-note').textContent = earlyFinish ? `Play all three rounds to set a personal best on ${difficulty.label}.` : c.note || '';
+      $('r-note').hidden = !$('r-note').textContent;
       $('r-brain-label').textContent = c.kind === 'rest' ? 'Why it helps' : 'Brain'; $('r-brain').textContent = c.brain;
       $('again').textContent = result.again || 'Again';
       $('r-extra').innerHTML = result.extra || '';
       show('result'); options.onChange?.();
     }
     let resting = false;
-    function home(rest = resting) { resting = rest; run++; cancelChime(); renderHome(rest); show('home'); }
+    function stop() {
+      run++; cancelChime(); resolveRound(false);
+      $('track-time').hidden = true;
+    }
+    function home(rest = resting) { resting = rest; stop(); renderHome(rest); show('home'); }
     $('go').addEventListener('click', () => start(challengeFor(new Date()), { skipIntro: true }));
     $('back').addEventListener('click', () => home());
     $('quit').addEventListener('click', () => home());
@@ -630,7 +693,7 @@
     home();
     // Left open past midnight, the home view moves on to the new day's task by itself.
     setInterval(() => { if (!views.home.hidden && shownDay !== dayKey(new Date())) renderHome(resting); }, 30000);
-    return { home, stop: () => { run++; cancelChime(); } };
+    return { home, stop };
   }
 
   /* ---------- Where it lives: a strip under the timer in the room, or a page of its own ---------- */

@@ -34,34 +34,49 @@ const playwright = require('playwright');
     });
     const click = selector => page.locator(selector).first().evaluate(button => button.click());
     const text = key => page.locator('[data-r=' + key + ']').textContent();
+    const border = async () => Number(await page.locator('[data-r=track-elapsed]').getAttribute('stroke-dashoffset'));
+    const snapshot = () => page.evaluate(() => TendDaily.snapshot());
     const setHidden = hidden => page.evaluate(value => {
       Object.defineProperty(document, 'hidden', { configurable: true, value });
       document.dispatchEvent(new Event('visibilitychange'));
     }, hidden);
     await page.goto(pathToFileURL(path.resolve(__dirname, '../focus/daily.html')).href);
-    await page.evaluate(() => TendDaily.replace({ best: { track: 78 }, plays: { track: 3 } }));
+    await page.evaluate(() => TendDaily.replace({ best: { track: 78, trackEasy: 56 }, plays: { track: 3 } }));
     await click('[data-r=go]');
     assert.match(await text('legacy'), /78/);
     await click('[data-r=back]');
     await click('[data-r=list] button');
-    for (const [mode, seconds] of [['easy', 15], ['hard', 60]]) {
+    for (const [mode, seconds, rounds, score] of [['easy', 15, 1, 100], ['easy', 15, 3, 100], ['hard', 60, 2, 60], ['hard', 60, 3, 67]]) {
       await click('[data-mode=' + mode + ']');
       await page.clock.runFor(2400);
-      for (const k of [2, 3, 4]) {
+      for (let k = 2; k <= rounds + 1; k++) {
         assert.equal(await text('prompt'), 'Remember the ' + k + ' ripe tomatoes.');
-        await page.clock.runFor(2600);
+        await page.clock.runFor(2640);
         assert.equal(await page.evaluate(() => window.locks), 1);
+        assert.ok(await page.locator('[data-r=track-time]').isVisible());
+        assert.equal(await text('track-time'), seconds + ' s left');
+        assert.ok(await border() > 99, 'the border starts green each round');
+        await page.clock.fastForward(seconds * 500);
+        assert.equal(await text('track-time'), Math.ceil(seconds / 2) + ' s left');
+        const midpoint = await border();
+        assert.ok(Math.abs(midpoint - 50) < 1, 'half the border has ripened');
         if (k === 2) {
           await setHidden(true);
           await page.clock.fastForward(90000);
           assert.equal(await page.evaluate(() => window.locks), 0);
+          assert.equal(await border(), midpoint);
+          assert.equal(await text('track-time'), Math.ceil(seconds / 2) + ' s left');
           await setHidden(false);
           assert.equal(await page.evaluate(() => window.locks), 1);
         }
-        await page.clock.fastForward(seconds * 1000 - 100);
-        assert.equal(await text('prompt'), 'Follow them for ' + seconds + ' seconds.');
+        await page.clock.fastForward(seconds * 500 - 140);
+        assert.equal(await text('prompt'), 'Follow them.');
+        assert.equal(await text('track-time'), '1 s left');
+        assert.ok(await border() < 1);
         await page.clock.runFor(150);
         assert.equal(await text('prompt'), 'Tap the ' + k + ' you followed.');
+        assert.equal(await border(), 0, 'the border is fully ripe when motion stops');
+        assert.ok(await page.locator('[data-r=track-time]').isHidden());
         assert.equal(await page.evaluate(() => window.locks), 0);
         await page.locator('.daily-board canvas').evaluate((canvas, { k, mode }) => {
           const old = canvas.getBoundingClientRect();
@@ -73,11 +88,31 @@ const playwright = require('playwright');
             }));
           }
         }, { k, mode });
-        await page.clock.runFor(1600);
+        if (k === 4) {
+          await page.clock.runFor(1600);
+        } else {
+          await page.clock.fastForward(90000);
+          assert.ok(await page.locator('[data-r=next-round]').isVisible());
+          assert.equal(await text('next-targets'), (k + 1) + ' tomatoes');
+          assert.ok(await page.locator('[data-r=finish-here]').isVisible());
+          assert.equal(await page.evaluate(() => window.locks), 0);
+          await click(k === rounds + 1 ? '[data-r=finish-here]' : '[data-r=next-round]');
+        }
       }
-      assert.equal(await text('r-score'), mode === 'easy' ? '100' : '67');
-      assert.match(await text('r-stats'), new RegExp(mode + ' best', 'i'));
-      if (mode === 'easy') await click('[data-r=change-mode]');
+      assert.equal(await text('r-score'), String(score));
+      if (rounds === 1) {
+        assert.match(await text('r-stats'), /2(?: of |\/)2/);
+        const partial = await snapshot();
+        assert.equal(partial.best.trackEasy, 56, 'one perfect round cannot replace the full-game best');
+        assert.equal(partial.streak.count, 1);
+        assert.equal(partial.plays.track, 4);
+      } else if (rounds === 2) {
+        assert.match(await text('r-stats'), /3 of 5/);
+        assert.equal((await snapshot()).best.trackHard, undefined, 'a short game cannot set a first best');
+      } else {
+        assert.match(await text('r-stats'), new RegExp(mode + ' best', 'i'));
+      }
+      if (mode === 'easy' || rounds < 3) await click('[data-r=change-mode]');
     }
     await click('[data-r=again]');
     assert.match(await text('stage-name'), /Hard/);
@@ -87,10 +122,10 @@ const playwright = require('playwright');
     assert.equal(await page.evaluate(() => window.locks), 0);
     assert.ok(await page.locator('.daily-home').isVisible());
     await page.reload();
-    const state = await page.evaluate(() => TendDaily.snapshot());
+    const state = await snapshot();
     assert.deepEqual(state.best, { track: 78, trackEasy: 100, trackHard: 67 });
     assert.equal(state.streak.count, 1);
-    assert.equal(state.plays.track, 5);
+    assert.equal(state.plays.track, 7);
     assert.deepEqual(errors, []);
     console.log('Track the ripe ones passed in ' + engine);
   } finally {

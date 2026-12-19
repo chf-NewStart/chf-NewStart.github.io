@@ -12,7 +12,7 @@
 
 .daily-dialog{width:min(560px,calc(100% - 24px));overscroll-behavior:contain}
 .daily [hidden]{display:none!important}
-.daily-home,.daily-stage,.daily-result,.daily-today,.daily-rest-section,.daily-practice{display:flex;flex-direction:column;gap:12px}
+.daily-home,.daily-track,.daily-stage,.daily-result,.daily-today,.daily-rest-section,.daily-practice{display:flex;flex-direction:column;gap:12px}
 .daily-home{gap:22px}
 .daily-home.resting .daily-rest-section{order:1}
 .daily-home.resting .daily-today{order:2}
@@ -47,6 +47,21 @@
 .daily-fine{font-size:11px;color:var(--muted);margin:0;line-height:1.6}
 @media(max-width:520px){.daily-list.daily-rest{grid-template-columns:1fr}}
 @media(max-width:420px){.daily-list{grid-template-columns:1fr}}
+
+.daily-track .eyebrow{margin:0;color:var(--gold)}
+.daily-track .daily-title:focus{outline:none}
+.track-rounds{display:flex;align-items:center;justify-content:center;gap:clamp(3px,2vw,12px);margin:8px 0 12px;padding:18px 0;background:#060a08;color:var(--muted);font:16px var(--mono)}
+.track-rounds canvas{min-width:0;height:auto;image-rendering:pixelated}
+.track-modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:2px 0 4px}
+.track-mode{align-items:center;text-align:center;gap:6px;padding:16px 6px;--edge:#37634b}
+.track-mode .daily-item-name{font-size:24px;color:var(--green)}
+.track-mode[data-mode=hard]{--edge:#784636}
+.track-mode[data-mode=hard] .daily-item-name{color:var(--tomato)}
+.track-mode:hover,.track-mode:active{--edge:var(--gold)}
+.track-duration{font:12px var(--mono)}
+.daily-track .daily-fine{text-align:center}
+.daily-track .text-button,.daily-result .text-button{align-self:center;min-height:44px}
+@media(max-width:350px){.track-modes{grid-template-columns:1fr}.track-mode{flex-direction:row;flex-wrap:wrap;justify-content:space-around}.track-mode .daily-item-name{font-size:20px}}
 
 .daily-stage-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
 .daily-count{font-family:var(--mono);font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}

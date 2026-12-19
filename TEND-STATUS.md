@@ -42,6 +42,15 @@ to touch a claimed file, write your request under **Requests** below instead.
 
 ## Log
 
+- 2026-12-19 — **Track the ripe ones** now offers Easy (15 s per round) and Hard (60 s per round) with
+  2, 3 and 4 targets. Only visible movement counts. During movement the game asks the screen to stay awake.
+  Each mode keeps a separate best in the existing daily backup. The original 7-second best is still visible.
+  Either mode counts once toward the streak when tracking is today's task.
+  - Local branches only. `codex/tend-tracking-modes` is based on the public site's main branch.
+    `codex/tend-tracking-ios` uses the newer 1.3 source to keep the reasoning exercises. No deployment or upload.
+  - Tested both modes in WebKit and Chromium, including replays, backgrounding, resizing and saved scores.
+    The iPhone simulator build includes the same shared game files.
+
 - 2026-11-03 15:35 — Claude Code: Houfu asked to build, pull the version in review and submit the newest. Build 8
   (the warm-up's midnight fixes, new timings each play and all six tasks under today's) archived and uploaded; it is
   VALID and in TestFlight for "friends" with What to Test set. Only then was the 1.1.0 (7) review cancelled through

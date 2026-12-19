@@ -4,10 +4,15 @@
 (function (root) {
   'use strict';
   const KEY = 'houfu.tend.daily.v1';
+  const TRACK_MODES = {
+    easy: { label: 'Easy', seconds: 15, key: 'trackEasy' },
+    hard: { label: 'Hard', seconds: 60, key: 'trackHard' }
+  };
+  const TRACK_ROUNDS = [{ n: 8, k: 2, v: 70 }, { n: 9, k: 3, v: 85 }, { n: 10, k: 4, v: 100 }];
 
   const CHALLENGES = [
-    { id: 'track', kind: 'focus', name: 'Track the ripe ones', label: 'Sustained tracking', time: 'About 1½ min',
-      why: 'A few tomatoes glow ripe, then turn green like the rest and start moving. Keep your eyes on them and tap them when everything stops. Each round adds one more to follow.',
+    { id: 'track', kind: 'focus', name: 'Track the ripe ones', label: 'Sustained tracking', time: `${TRACK_MODES.easy.seconds} or ${TRACK_MODES.hard.seconds} s per round`,
+      why: 'Remember the red tomatoes. Follow them as they turn green and move, then tap them when they stop. Track 2, then 3, then 4.',
       brain: 'Parietal cortex and frontal eye fields, the spotlight network that moves and holds attention.',
       note: 'Most people can keep about four moving things in mind at once. Holding three or four through a whole round is a strong result.' },
     { id: 'ripe', kind: 'focus', name: 'Only the ripe', label: 'Steady attention', time: 'About 1 min',
@@ -74,15 +79,20 @@
       if (c.kind === 'focus' && Number.isFinite(raw.best?.[c.id])) s.best[c.id] = clamp(raw.best[c.id]);
       if (Number.isFinite(raw.plays?.[c.id])) s.plays[c.id] = Math.max(0, Math.floor(raw.plays[c.id]));
     }
+    // best.track belongs to the original 7-second game. Neither new mode inherits it.
+    for (const { key } of Object.values(TRACK_MODES)) {
+      if (Number.isFinite(raw.best?.[key])) s.best[key] = clamp(raw.best[key]);
+    }
     if (Number.isFinite(raw.streak?.count) && typeof raw.streak.last === 'string') s.streak = { count: Math.max(0, Math.floor(raw.streak.count)), last: raw.streak.last };
     if (Array.isArray(raw.good)) s.good = raw.good.filter(g => g && /^\d{4}-\d{2}-\d{2}$/.test(g.d) && cleanText(g.t)).map(g => ({ d: g.d, t: cleanText(g.t), w: cleanText(g.w) })).slice(-GOOD_MAX);
     return s;
   }
   // The streak counts days on which today's task was finished; it survives until the end of the following day.
   function streakOn(state, date) { const l = state.streak.last; return l === dayKey(date) || l === yesterdayKey(date) ? state.streak.count : 0; }
-  function record(state, id, value, date) {
-    const s = normalize(state), prev = s.best[id];
-    s.best[id] = prev == null ? value : Math.max(prev, value);
+  function record(state, id, value, date, mode) {
+    const key = id === 'track' && mode ? TRACK_MODES[mode].key : id;
+    const s = normalize(state), prev = s.best[key];
+    s.best[key] = prev == null ? value : Math.max(prev, value);
     s.plays[id] = (s.plays[id] || 0) + 1;
     if (challengeFor(date).id === id && s.streak.last !== dayKey(date)) s.streak = { count: streakOn(s, date) + 1, last: dayKey(date) };
     return { state: s, newBest: prev != null && value > prev };
@@ -97,7 +107,7 @@
   }
   function removeGood(state, index) { const s = normalize(state); s.good = s.good.filter((_, i) => i !== index); return s; }
 
-  const api = { KEY, CHALLENGES, REST, dayKey, dayNumber, challengeFor, score, emptyState, normalize, streakOn, record, rested, addGood, removeGood };
+  const api = { KEY, CHALLENGES, REST, TRACK_MODES, dayKey, dayNumber, challengeFor, score, emptyState, normalize, streakOn, record, rested, addGood, removeGood };
   if (typeof module === 'object' && module.exports) { module.exports = api; return; }
 
   /* ---------- Saving: the app's own storage where there is one, this browser's otherwise ---------- */
@@ -122,6 +132,17 @@
   function buzz() {
     try { if (root.TEND_NATIVE) root.webkit.messageHandlers.tend.postMessage({ action: 'feedback' }); } catch (_) { /* No haptics here. */ }
     try { root.TendAndroidDaily?.buzz(); } catch (_) { /* No haptics here. */ }
+  }
+
+  // During movement the player watches without touching the screen for up to a minute.
+  function keepTrackingVisible() {
+    if (root.TEND_NATIVE) {
+      const send = active => root.webkit?.messageHandlers?.tend?.postMessage({ action: 'tracking', active });
+      send(true);
+      return () => send(false);
+    }
+    const lock = navigator.wakeLock?.request('screen').catch(() => null);
+    return () => lock?.then(handle => handle?.release()).catch(() => {});
   }
 
   /* ---------- Sound: the room's 8-bit arpeggio, scheduled on the audio clock ---------- */
@@ -163,7 +184,7 @@
   }
 
   function mount(host, options = {}) {
-    let run = 0, current = null, cancelChime = () => {}, flashTimer = 0;
+    let run = 0, current = null, currentMode, cancelChime = () => {}, flashTimer = 0;
     const alive = t => t === run;
     host.classList.add('daily');
     host.innerHTML = `
@@ -189,6 +210,16 @@
         </section>
         <p class="small-note daily-fine">These tasks come from attention research. Practice makes you better at each one; how far that carries into everyday focus is still debated, so think of them as a warm-up before a tomato.</p>
       </div>
+      <section class="daily-track" hidden>
+        <p class="eyebrow">Sustained tracking</p>
+        <h2 class="daily-title" data-r="track-name" tabindex="-1"></h2>
+        <p class="daily-why" data-r="track-why"></p>
+        <div class="track-rounds" data-r="track-rounds" aria-hidden="true"></div>
+        <h3 class="daily-sub">Choose difficulty</h3>
+        <div class="track-modes" data-r="modes"></div>
+        <p class="daily-fine" data-r="legacy" hidden></p>
+        <button type="button" class="text-button" data-r="back">Back to warm-ups</button>
+      </section>
       <div class="daily-stage" hidden aria-live="polite">
         <div class="daily-stage-top"><h2 class="daily-title" data-r="stage-name"></h2><span class="daily-count" data-r="count"></span></div>
         <p class="daily-prompt" data-r="prompt"></p>
@@ -204,10 +235,11 @@
         <p class="daily-why" data-r="r-note"></p>
         <p class="daily-brain" data-r="r-brain-line"><span data-r="r-brain-label">Brain</span> <span data-r="r-brain"></span></p>
         <div class="dialog-actions"><button class="button primary" type="button" data-r="again">Again</button><button class="button secondary" type="button" data-r="done">Done</button></div>
+        <button type="button" class="text-button" data-r="change-mode" hidden>Change difficulty</button>
         <div data-r="r-extra" data-good-box></div>
       </div>`;
     const $ = k => host.querySelector(`[data-r="${k}"]`);
-    const views = { home: host.querySelector('.daily-home'), stage: host.querySelector('.daily-stage'), result: host.querySelector('.daily-result') };
+    const views = { home: host.querySelector('.daily-home'), track: host.querySelector('.daily-track'), stage: host.querySelector('.daily-stage'), result: host.querySelector('.daily-result') };
     const show = v => { for (const k in views) views[k].hidden = k !== v; host.scrollTop = 0; host.closest('dialog')?.scrollTo?.(0, 0); };
     const prompt = h => { $('prompt').innerHTML = h; };
     const count = t => { $('count').textContent = t; };
@@ -263,12 +295,12 @@
     });
 
     const PLAY = {
-      async track(t) {
-        const slow = reducedMotion() ? .6 : 1, rounds = [{ n: 8, k: 2, v: 70 }, { n: 9, k: 3, v: 85 }, { n: 10, k: 4, v: 100 }];
+      async track(t, mode) {
+        const slow = reducedMotion() ? .6 : 1;
         let hits = 0, total = 0; const per = [];
-        for (let ri = 0; ri < rounds.length; ri++) {
-          const R = rounds[ri]; if (!alive(t)) return;
-          count(`Round ${ri + 1} of 3`); controls([]);
+        for (const [ri, R] of TRACK_ROUNDS.entries()) {
+          if (!alive(t)) return;
+          count(`Round ${ri + 1} of ${TRACK_ROUNDS.length}`); controls([]);
           const { c, ctx, W, H } = canvas(), r = Math.max(14, W / 22), balls = [];
           for (let i = 0; i < R.n; i++) {
             let b, tries = 0;
@@ -284,12 +316,24 @@
             }
           };
           prompt(`Remember the <em>${R.k} ripe</em> tomatoes.`); draw(); await sleep(2200); if (!alive(t)) return;
-          phase = 'move'; draw(); prompt('Follow them.'); await sleep(400);
-          let last = performance.now(); const end = last + 7000;
+          phase = 'move'; draw(); prompt(`Follow them for <em>${mode.seconds} seconds</em>.`); await sleep(400); if (!alive(t)) return;
+          let last = performance.now(), remaining = mode.seconds * 1000;
+          // Background time doesn't count toward a round. The clock starts when the tomatoes move.
+          let releaseScreen;
+          const visibilityChanged = () => {
+            last = performance.now();
+            releaseScreen?.();
+            releaseScreen = !document.hidden && alive(t) ? keepTrackingVisible() : null;
+          };
+          visibilityChanged();
+          document.addEventListener('visibilitychange', visibilityChanged);
           await new Promise(res => {
             const step = now => {
               if (!alive(t)) return res();
-              const dt = Math.min(.05, (now - last) / 1000); last = now;
+              if (document.hidden) return requestAnimationFrame(step);
+              const elapsed = Math.max(0, now - last); last = now;
+              remaining -= elapsed;
+              const dt = Math.min(.05, elapsed / 1000);
               for (const b of balls) {
                 b.x += b.vx * dt; b.y += b.vy * dt;
                 if (b.x < r) { b.x = r; b.vx = Math.abs(b.vx); } if (b.x > W - r) { b.x = W - r; b.vx = -Math.abs(b.vx); }
@@ -305,15 +349,20 @@
                   const o = (2 * r - d) / 2; a.x -= nx * o; a.y -= ny * o; b.x += nx * o; b.y += ny * o;
                 }
               }
-              draw(); if (now < end) requestAnimationFrame(step); else res();
+              draw(); if (remaining > 0) requestAnimationFrame(step); else res();
             };
             requestAnimationFrame(step);
+          }).finally(() => {
+            document.removeEventListener('visibilitychange', visibilityChanged);
+            releaseScreen?.();
           });
           if (!alive(t)) return;
           phase = 'pick'; prompt(`Tap the <em>${R.k}</em> you followed.`); draw();
           await new Promise(res => {
             const onTap = e => {
-              const rect = c.getBoundingClientRect(), x = e.clientX - rect.left, y = e.clientY - rect.top;
+              // The board can resize mid-round when the phone rotates.
+              const rect = c.getBoundingClientRect();
+              const x = (e.clientX - rect.left) * W / rect.width, y = (e.clientY - rect.top) * H / rect.height;
               let best = null, bd = 1e9; for (const b of balls) { const d = Math.hypot(b.x - x, b.y - y); if (d < bd) { bd = d; best = b; } }
               if (best && bd < r * 1.8) { picked.has(best) ? picked.delete(best) : picked.add(best); draw(); if (picked.size === R.k) { stop(); res(); } }
             };
@@ -476,6 +525,40 @@
       }
     };
 
+    // The featured task and the practice list use the same difficulty picker.
+    function chooseTrack(c) {
+      const { best } = load();
+      $('track-name').textContent = c.name;
+      $('track-why').textContent = c.why;
+      const rounds = $('track-rounds');
+      if (!rounds.childElementCount) for (const { k } of TRACK_ROUNDS) {
+        const group = el('canvas');
+        group.width = 28 * k; group.height = 28;
+        const ctx = group.getContext('2d');
+        for (let i = 0; i < k; i++) drawTomato(ctx, 14 + 28 * i, 14, 11, true);
+        if (rounds.childElementCount) rounds.append('→');
+        rounds.append(group);
+      }
+      $('modes').replaceChildren(...Object.entries(TRACK_MODES).map(([id, mode]) => {
+        const b = el('button', 'daily-item track-mode');
+        b.type = 'button';
+        b.dataset.mode = id;
+        b.innerHTML = `<span class="daily-item-name">${mode.label}</span>
+          <span class="track-duration">${mode.seconds} s per round</span>
+          <span class="daily-item-best">Best ${best[mode.key] ?? '—'}</span>`;
+        b.addEventListener('click', () => start(c, { mode: id, skipIntro: true }));
+        return b;
+      }));
+      $('legacy').hidden = best.track == null;
+      $('legacy').textContent = best.track == null ? '' : `Previous best (7 s per round) · ${best.track}`;
+      show('track');
+      $('track-name').focus({ preventScroll: true });
+    }
+    function bestLabel(c, best) {
+      if (c.id !== 'track') return best[c.id] == null ? '' : `Best ${best[c.id]}`;
+      const scores = Object.values(TRACK_MODES).filter(m => best[m.key] != null).map(m => `${m.label} ${best[m.key]}`);
+      return scores.length ? 'Best · ' + scores.join(' · ') : '';
+    }
     let shownDay = null;
     function renderHome(resting) {
       const now = new Date(), today = challengeFor(now), s = load();
@@ -484,7 +567,8 @@
       $('date').textContent = resting ? 'FOR YOUR BREAK' : `TODAY’S WARM-UP · ${now.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }).toUpperCase()}`;
       $('name').textContent = today.name; $('why').textContent = today.why; $('brain').textContent = today.brain;
       $('time').textContent = `${today.time} · ${today.label}`; $('streak').textContent = streakOn(s, now);
-      $('best').innerHTML = s.best[today.id] != null ? `Best <b>${s.best[today.id]}</b>` : '';
+      $('best').textContent = bestLabel(today, s.best);
+      $('go').textContent = today.id === 'track' ? 'Choose difficulty' : '▶ Start';
       const item = (c, extra) => {
         const b = el('button', `daily-item ${c.kind}` + (c === today ? ' today' : ''));
         b.type = 'button';
@@ -493,13 +577,16 @@
         return b;
       };
       $('rest').replaceChildren(...REST.map(c => item(c, c.id === 'good' && s.good.length ? `${s.good.length} saved` : c.time)));
-      $('list').replaceChildren(...CHALLENGES.map(c => item(c, (c === today ? 'Today · ' : '') + (s.best[c.id] != null ? `Best ${s.best[c.id]}` : c.time))));
+      $('list').replaceChildren(...CHALLENGES.map(c => item(c, (c === today ? 'Today · ' : '') + (bestLabel(c, s.best) || c.time))));
     }
-    async function start(c, { skipIntro = false } = {}) {
+    async function start(c, { skipIntro = false, mode } = {}) {
+      if (c.id === 'track' && !mode) return chooseTrack(c);
+      const difficulty = TRACK_MODES[mode];
+      const title = difficulty ? `${c.name} · ${difficulty.label}` : c.name;
       // A task counts for the day it was started on, even if it ends after midnight.
       const startedOn = new Date();
-      cancelChime(); current = c; const t = ++run; show('stage');
-      $('stage-name').textContent = c.name; prompt(esc(c.why)); count(''); controls([]);
+      cancelChime(); current = c; currentMode = mode; const t = ++run; show('stage');
+      $('stage-name').textContent = title; prompt(esc(c.why)); count(''); controls([]);
       $('pad').innerHTML = ''; board().hidden = false; board().innerHTML = '';
       if (c.kind === 'focus') {
         if (!skipIntro) {
@@ -511,11 +598,16 @@
         if (!alive(t)) return;
         prompt('');
       }
-      const result = await PLAY[c.id](t); if (!alive(t) || !result) return;
+      const result = await PLAY[c.id](t, difficulty); if (!alive(t) || !result) return;
       run++;
       let newBest = false;
-      if (!result.rest) { const r = record(load(), c.id, result.score, startedOn); save(r.state); newBest = r.newBest; }
-      $('r-name').textContent = c.name.toUpperCase() + (newBest ? ' · NEW BEST' : '');
+      if (!result.rest) {
+        const r = record(load(), c.id, result.score, startedOn, mode);
+        save(r.state); newBest = r.newBest;
+        if (difficulty) result.stats.push([`${difficulty.label} best`, r.state.best[difficulty.key]]);
+      }
+      $('r-name').textContent = title.toUpperCase() + (newBest ? ' · NEW BEST' : '');
+      $('change-mode').hidden = !difficulty;
       $('r-score').textContent = result.rest ? result.headline : result.score;
       $('r-score').classList.toggle('words', !!result.rest);
       $('r-stats').innerHTML = result.stats.map(([a, b]) => `<span>${esc(a)}</span><b>${esc(b)}</b>`).join('');
@@ -529,9 +621,11 @@
     let resting = false;
     function home(rest = resting) { resting = rest; run++; cancelChime(); renderHome(rest); show('home'); }
     $('go').addEventListener('click', () => start(challengeFor(new Date()), { skipIntro: true }));
+    $('back').addEventListener('click', () => home());
     $('quit').addEventListener('click', () => home());
     $('done').addEventListener('click', () => options.onClose ? options.onClose() : home());
-    $('again').addEventListener('click', () => start(current, { skipIntro: true }));
+    $('again').addEventListener('click', () => start(current, { mode: currentMode, skipIntro: true }));
+    $('change-mode').addEventListener('click', () => chooseTrack(current));
     $('close')?.addEventListener('click', () => options.onClose());
     home();
     // Left open past midnight, the home view moves on to the new day's task by itself.

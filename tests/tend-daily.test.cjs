@@ -33,10 +33,44 @@ test('bests keep the highest score and report a new best only when one is beaten
   assert.equal(r.state.plays.ink, 3);
 });
 
+test('tracking lasts 15 seconds per round on Easy and 60 on Hard', () => {
+  assert.equal(D.TRACK_MODES.easy.seconds, 15);
+  assert.equal(D.TRACK_MODES.hard.seconds, 60);
+});
+
+test('tracking keeps separate bests for Easy, Hard and the original seven-second rounds', () => {
+  const d = new Date(2026, 10, 3);
+  const legacy = D.normalize({ best: { track: 100 }, plays: { track: 5 } });
+  let r = D.record(legacy, 'track', 89, d, 'easy');
+  assert.equal(r.newBest, false);
+  r = D.record(r.state, 'track', 44, d, 'hard');
+  assert.equal(r.newBest, false);
+  r = D.record(r.state, 'track', 67, d, 'hard');
+  assert.equal(r.newBest, true, 'a new Hard best can be lower than the Easy best');
+  r = D.record(r.state, 'track', 67, d, 'easy');
+  assert.equal(r.newBest, false);
+  assert.deepEqual(r.state.best, { track: 100, trackEasy: 89, trackHard: 67 });
+  assert.deepEqual(r.state.plays, { track: 9 });
+});
+
+test('either tracking mode can extend the daily streak, but only once per day', () => {
+  const today = new Date(2026, 10, 3), yesterday = new Date(2026, 10, 2);
+  assert.equal(D.challengeFor(today).id, 'track');
+  const prior = D.record(D.emptyState(), D.challengeFor(yesterday).id, 80, yesterday).state;
+  for (const mode of ['easy', 'hard']) {
+    const first = D.record(prior, 'track', 67, today, mode).state;
+    assert.equal(D.streakOn(first, today), 2);
+    const replay = D.record(first, 'track', 89, today, mode === 'easy' ? 'hard' : 'easy').state;
+    assert.equal(D.streakOn(replay, today), 2);
+  }
+});
+
 test('saved state from storage is cleaned before use', () => {
   assert.deepEqual(D.normalize(null), D.emptyState());
   const s = D.normalize({ best: { ink: 140, nope: 3, track: 'x' }, streak: { count: 2.7, last: '2026-11-03' } });
   assert.deepEqual(s.best, { ink: 100 }); assert.deepEqual(s.streak, { count: 2, last: '2026-11-03' });
+  assert.deepEqual(D.normalize({ best: { trackEasy: '80', trackHard: Infinity } }).best, {});
+  assert.deepEqual(D.normalize({ best: { trackEasy: -1, trackHard: 120 } }).best, { trackEasy: 0, trackHard: 100 });
 });
 
 test('scores stay between 0 and 100 and reward the thing each task measures', () => {
@@ -76,7 +110,10 @@ test('good things are trimmed, dated, kept in order and removable', () => {
 
 test('a notebook backup can carry the warm-up under "daily" without upsetting restore', () => {
   const C = require('../focus/core.js');
-  const daily = D.addGood(D.record(D.emptyState(), 'ink', 80, new Date(2026, 10, 3)).state, 'Sun on the walk', '', new Date(2026, 10, 3));
+  const d = new Date(2026, 10, 3);
+  let daily = D.addGood(D.record(D.emptyState(), 'ink', 80, d).state, 'Sun on the walk', '', d);
+  daily = D.record(daily, 'track', 89, d, 'easy').state;
+  daily = D.record(daily, 'track', 0, d, 'hard').state;
   const file = JSON.stringify({ ...C.createState(), daily });
   assert.equal(C.restore(file).schema, C.createState().schema);
   assert.deepEqual(D.normalize(JSON.parse(file).daily), daily);

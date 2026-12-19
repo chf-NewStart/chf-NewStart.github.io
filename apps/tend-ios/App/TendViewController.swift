@@ -10,6 +10,7 @@ final class TendViewController: UIViewController, WKScriptMessageHandler, WKNavi
     static let dailyKey = "TendDailyV1"
     private let store = TendStore.shared
     private var webView: WKWebView!
+    private var trackingTomatoes = false
     private var notebook: [String: Any]?
     /// The notebook revision the room has seen. Siri and the Lock Screen change the notebook outside the room.
     private var roomRevision = 0
@@ -96,7 +97,13 @@ final class TendViewController: UIViewController, WKScriptMessageHandler, WKNavi
 
     private func keepAwake() {
         let timer = notebook?["timer"] as? [String: Any], settings = notebook?["settings"] as? [String: Any]
-        UIApplication.shared.isIdleTimerDisabled = (settings?["keepAwake"] as? Bool == true) && timer?["status"] as? String == "running"
+        let running = (settings?["keepAwake"] as? Bool == true) && timer?["status"] as? String == "running"
+        UIApplication.shared.isIdleTimerDisabled = trackingTomatoes || running
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        trackingTomatoes = false
+        keepAwake()
     }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -113,7 +120,12 @@ final class TendViewController: UIViewController, WKScriptMessageHandler, WKNavi
             notebook = state
             keepAwake()
             Task { await TendEffects.sync() }
+        case "tracking":
+            trackingTomatoes = body["active"] as? Bool == true
+            keepAwake()
         case "ready":
+            trackingTomatoes = false
+            keepAwake()
             reportNotificationStatus()
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("--tend-smoke") { NSLog("TEND_WEB_READY") }

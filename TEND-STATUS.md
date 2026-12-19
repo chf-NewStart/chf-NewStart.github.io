@@ -45,14 +45,14 @@ to touch a claimed file, write your request under **Requests** below instead.
 - 2026-12-19 — **Track the ripe ones** shows seconds left and a green border that ripens clockwise.
   After rounds one and two, the board shows the correct tomatoes and waits for **Next round** or **Finish here**.
   Short games score the targets played and earn daily credit when tracking is featured. Personal bests still
-  compare all nine targets. Tested one, two and three rounds in WebKit and Chromium. Both branches remain local.
+  compare all nine targets. Tested one, two and three rounds in WebKit and Chromium. This update ships at
+  https://houfu72.com/focus/ and the standalone https://houfu72.com/focus/daily.html.
 
 - 2026-12-19 — **Track the ripe ones** now offers Easy (15 s per round) and Hard (60 s per round) with
   2, 3 and 4 targets. Only visible movement counts. During movement the game asks the screen to stay awake.
   Each mode keeps a separate best in the existing daily backup. The original 7-second best is still visible.
   Either mode counts once toward the streak when tracking is today's task.
-  - Local branches only. `codex/tend-tracking-modes` is based on the public site's main branch.
-    `codex/tend-tracking-ios` uses the newer 1.3 source to keep the reasoning exercises. No deployment or upload.
+  - The iOS release uses the public 1.2.0 code with the same tracking files and retains the physics exercises.
   - Tested both modes in WebKit and Chromium, including replays, backgrounding, resizing and saved scores.
     The iPhone simulator build includes the same shared game files.
 

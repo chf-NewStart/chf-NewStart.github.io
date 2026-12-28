@@ -1,0 +1,266 @@
+// Run with node tests/over-the-wall.cjs. Uses Playwright's WebKit and Chrome.
+const assert = require('node:assert/strict');
+const { readFile } = require('node:fs/promises');
+const { existsSync } = require('node:fs');
+const path = require('node:path');
+const { chromium, webkit } = require('playwright');
+const root = path.resolve(__dirname, '..');
+const origin = 'https://garden.test';
+const seasonTimeout = 30_000;
+const files = {
+  html: 'text/html; charset=utf-8',
+  js: 'text/javascript; charset=utf-8',
+  css: 'text/css',
+  svg: 'image/svg+xml',
+  webp: 'image/webp',
+  woff2: 'font/woff2',
+  png: 'image/png',
+};
+
+// Serve real homepage and game assets in memory. No network or editor state.
+async function fixture(route) {
+  const url = new URL(route.request().url());
+  if (url.origin !== origin) return route.abort();
+  const file = path.join(root, url.pathname === '/' ? 'index.html' : url.pathname);
+  const ext = path.extname(file).slice(1);
+  if (!file.startsWith(root + path.sep) || !existsSync(file)) return route.fulfill({ status: 404 });
+  await route.fulfill({ body: await readFile(file), contentType: files[ext] || 'application/octet-stream' });
+}
+
+const sequence = {
+  en: /seed.*root.*shoot.*sense.*flower.*fruit.*divid.*expand.*ripe.*bird.*seed.*rain/is,
+  zh: /种子.*根.*芽.*感知.*花.*果实.*分裂.*膨大.*成熟.*小鸟.*种子.*雨/s,
+};
+
+async function checkSurface(scope) {
+  assert.equal(
+    await scope.locator('#medium, #marker, #chalk, #board, [data-board], [data-paper]').count(),
+    0,
+  );
+  const background = await scope.locator('body').evaluate((body) => getComputedStyle(body).backgroundColor);
+  assert.equal(background, 'rgb(16, 18, 17)', 'The marker drawing stays on charcoal');
+}
+
+async function checkDiagram(scope, language, timeout = 15_000) {
+  const canvas = scope.locator('#recap[data-complete="true"]');
+  // Allow for the final sprout, wipe, and 6.7-second drawing on slower devices.
+  await canvas.waitFor({ timeout });
+  assert.equal(await scope.locator('#grow').count(), 0, 'Only Play again starts a new life cycle');
+  assert.ok(await scope.locator('#again').isHidden(), 'No competing bird chapter reset on the recap');
+  assert.equal((await scope.locator('#hint').textContent()).trim(), language === 'zh' ? '再玩一次' : 'Play again');
+  const description = await canvas.getAttribute('aria-label');
+  assert.match(description, sequence[language]);
+  assert.match(description, language === 'en' ? /yellow/i : /变黄/);
+  assert.match(description, language === 'en' ? /nitrogen/i : /氮/);
+  assert.match(description, language === 'en' ? /old plant.*decompos.*nutrients.*soil/i : /老植株.*分解.*养分.*土壤/);
+  assert.match(
+    description,
+    language === 'en' ? /water.*nutrients.*under the wall.*new roots/i : /水.*养分.*墙底.*新根/,
+  );
+  assert.doesNotMatch(description, /mushrooms?|蘑菇/i);
+  assert.doesNotMatch(description, /A meal for a ride|一顿饭，换一趟顺风车/i);
+  assert.equal(
+    await scope.locator('#description').textContent(),
+    description,
+    'The live region follows the drawing',
+  );
+  const corner = await canvas.evaluate((el) => Array.from(el.getContext('2d').getImageData(0, 0, 1, 1).data));
+  assert.deepEqual(corner, [16, 18, 17, 255], 'The drawing uses the same charcoal after the wipe');
+  await checkSurface(scope);
+}
+
+async function play(engine, touch) {
+  const browser = await engine.launch(
+    touch || existsSync(engine.executablePath()) ? {} : { channel: 'chrome' },
+  );
+  try {
+    const page = await browser.newPage({
+      hasTouch: touch,
+      isMobile: touch,
+      reducedMotion: touch ? 'reduce' : 'no-preference',
+      viewport: touch ? { width: 390, height: 844 } : { width: 1320, height: 830 },
+    });
+    page.setDefaultTimeout(8000);
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.route('**/*', fixture);
+    await page.goto(origin + '/?experiment=wall#over-the-wall', { waitUntil: 'domcontentloaded' });
+    assert.equal(await page.locator('#plantFlux,script[src*="plant-flux"]').count(), 0);
+    const frame = page.locator('#research-section iframe#over-the-wall');
+    await frame.scrollIntoViewIfNeeded();
+    const game = frame.contentFrame();
+    const el = (id) => game.locator('#' + id);
+    const act = async (id) => (touch ? el(id).tap() : el(id).press('Enter'));
+    const wait = (text) => game.locator('#caption').filter({ hasText: text }).waitFor();
+    async function replayFromSeed(scope = game, language = 'en') {
+      const playAgain = scope.locator('#hint');
+      if (touch) await playAgain.tap();
+      else await playAgain.press('Enter');
+      // Wait for the live seed scene, not just the disappearance of the recap.
+      await scope.locator('#experiment[data-phase="seed"] #title')
+        .filter({ hasText: language === 'zh' ? '一粒番茄种子' : 'A tomato seed' })
+        .waitFor();
+      assert.ok(await scope.locator('#garden').isHidden(), 'Replay leaves the bird chapter');
+      assert.ok(await scope.locator('#recap').isHidden());
+      assert.ok(await scope.locator('#redraw').isHidden());
+      await scope.locator('#experiment[data-phase="ready"] #soil').waitFor();
+    }
+    await el('bird').waitFor();
+    await checkSurface(game);
+    async function switchPhoneLanguage() {
+      await page.locator('#hamburgerBtn').tap();
+      await page.locator('#languageToggle').tap();
+      if ((await page.locator('#hamburgerBtn').getAttribute('aria-expanded')) === 'true')
+        await page.locator('#hamburgerBtn').tap();
+    }
+    assert.equal(await el('fault').isVisible(), false);
+    assert.equal(await el('sound').getAttribute('aria-pressed'), 'false');
+    await act('hint');
+    await wait('come loose');
+    await act('tomato3');
+    await wait('Still green');
+    await act('sun');
+    await wait('turn red');
+    await act('again');
+    await game.locator('#garden[data-stage="start"] #bird').waitFor();
+    assert.equal(await el('caption').textContent(), '', 'Start over resets the current bird challenge');
+    if (!touch) {
+      const r = await el('tomato1').boundingBox(),
+        wall = await el('wall').boundingBox();
+      await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(wall.x + wall.width, r.y + r.height / 2, { steps: 10 });
+      await page.mouse.up();
+      await wait('Thud');
+      await act('again');
+    }
+    await act('tomato2');
+    await wait('skin splits');
+    await act('bird');
+    await el('shoo').waitFor();
+    assert.ok(await el('feed').isVisible(), 'Both choices are available when the bird arrives');
+    await act('shoo');
+    await wait('You kept');
+    await act('bird');
+    await el('feed').waitFor();
+    // Keep the old values too. In reduced motion, the seedling and the
+    // completed board can appear within a single animation frame.
+    await el('garden').evaluate((garden) => {
+      window.seasons = [];
+      const stages = new MutationObserver((changes) => {
+        for (const change of changes) window.seasons.push(change.oldValue);
+      });
+      stages.observe(garden, { attributeFilter: ['data-stage'], attributeOldValue: true });
+    });
+    await act('feed');
+    await wait('still inside');
+    await act('notes');
+    await el('note-title').filter({ hasText: 'Did the seed survive?' }).waitFor();
+    if (touch) {
+      await switchPhoneLanguage();
+      await wait('小鸟肚子');
+    }
+    assert.equal(await el('garden').getAttribute('data-stage'), 'fed');
+    assert.equal(await el('wallPace').getAttribute('data-state'), 'watch');
+    await act('return');
+    // Sharing is the last decision. No taps on the bird, cloud or soil.
+    await game.locator('#garden[data-stage="recap"]').waitFor({ timeout: seasonTimeout });
+    const trail = await el('garden').evaluate((garden) => [...window.seasons, garden.dataset.stage]);
+    assert.deepEqual(trail.slice(trail.indexOf('fed')), [
+      'fed',
+      'crossing',
+      'dry',
+      'rain',
+      'senescing',
+      'withering',
+      'decomposing',
+      'growing',
+      'uptake',
+      'won',
+      'recap',
+    ]);
+    const win = touch ? /墙那边，一株幼苗/ : /Across the wall, a new plant unfolds/;
+    assert.match(await el('caption').textContent(), win);
+    const complete = game.locator('#recap[data-complete="true"]');
+    async function checkRecap(replay = false) {
+      if (touch && !replay) {
+        assert.ok(await complete.isVisible(), 'Reduced motion draws the whole diagram immediately');
+      } else {
+        assert.equal(await complete.isVisible(), false, 'The diagram draws in stages');
+      }
+      await checkDiagram(game, touch ? 'zh' : 'en');
+      assert.ok(await el('things').isHidden(), 'The erased garden cannot receive input');
+      assert.ok(await el('redraw').isVisible());
+    }
+    await checkRecap();
+    assert.equal((await el('redraw').textContent()).trim(), touch ? '重画' : 'Redraw');
+    await act('redraw');
+    await checkRecap(true);
+    assert.ok(await el('experiment').isHidden(), 'Redraw replays only the board');
+    await act('notes');
+    assert.match(await el('note-title').textContent(), touch ? /从一粒种子到下一粒/ : /From seed to seed/);
+    const note = await el('copy').textContent();
+    assert.match(note, touch ? /叶绿素/ : /chlorophyll/i);
+    assert.match(note, touch ? /氮/ : /nitrogen/i);
+    assert.match(note, touch ? /硝酸盐/ : /nitrate/i);
+    assert.match(note, touch ? /甘氨酸/ : /glycine/i);
+    assert.doesNotMatch(note, /mushrooms?|蘑菇/i);
+    assert.equal(await game.locator('#copy a[href^="https://darwin-online.org.uk/"]').count(), 1);
+    await act('return');
+    assert.ok(await complete.isVisible(), 'Closing the field note returns to the diagram');
+    if (touch) {
+      await switchPhoneLanguage();
+      await game.locator('#recap[aria-label*="seed" i][data-complete="true"]').waitFor();
+      await checkDiagram(game, 'en');
+    }
+    await replayFromSeed();
+
+    // Older comparison links must open the same game, even when reached directly.
+    const direct = new URL(await frame.getAttribute('src'), origin);
+    direct.searchParams.set('experiment', 'wall');
+    direct.searchParams.set('board', touch ? 'white' : 'chalk');
+    const oldStyle = touch ? 'chalk' : 'marker';
+    await page.goto(origin + '/?experiment=wall&board=' + oldStyle + '#over-the-wall', {
+      waitUntil: 'domcontentloaded',
+    });
+    await frame.scrollIntoViewIfNeeded();
+    await el('bird').waitFor();
+    await checkSurface(game);
+    await page.goto(direct.href, { waitUntil: 'domcontentloaded' });
+    await page.locator('#bird').waitFor();
+    await checkSurface(page);
+    if (touch) {
+      await page.goto(origin + '/?experiment=season#over-the-wall', { waitUntil: 'domcontentloaded' });
+      await frame.scrollIntoViewIfNeeded();
+      await game.locator('#garden[data-stage="fed"]').waitFor();
+      await checkDiagram(game, 'en', seasonTimeout);
+      await replayFromSeed();
+      await page.goto(origin + '/?ending=1#over-the-wall', { waitUntil: 'domcontentloaded' });
+      await checkDiagram(game, 'en');
+      await replayFromSeed();
+      await page.goto(origin + '/?ending=1&board=white#over-the-wall', { waitUntil: 'domcontentloaded' });
+      await checkDiagram(game, 'en');
+      direct.searchParams.set('ending', '1');
+      direct.searchParams.set('lang', 'zh');
+      await page.goto(direct.href, { waitUntil: 'domcontentloaded' });
+      await checkDiagram(page, 'zh');
+      await replayFromSeed(page, 'zh');
+    }
+    assert.deepEqual(errors, []);
+    console.log(
+      'Passed',
+      touch
+        ? 'mobile WebKit, touch, reduced motion, language switch'
+        : 'desktop Chromium, drag, keyboard, full motion',
+    );
+  } finally {
+    await browser.close();
+  }
+}
+(async () => {
+  await play(webkit, true);
+  await play(chromium, false);
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

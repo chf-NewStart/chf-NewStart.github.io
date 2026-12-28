@@ -1,0 +1,380 @@
+#board,
+#sun,
+#divide,
+#water,
+#ripen,
+#senses button {
+  position: absolute;
+}
+#divide,
+#divide:active,
+#water,
+#water:active,
+#ripen {
+  transform: translate(-50%, -50%);
+}
+#divide,
+#water {
+  border-radius: 50%;
+}
+#water,
+#ripen {
+  cursor: grab;
+  touch-action: none;
+}
+#water:active,
+#ripen:active {
+  cursor: grabbing;
+}
+/* The ink timeline is on the canvas. Keep a native, focusable thumb. */
+#ripen {
+  appearance: none;
+  -webkit-appearance: none;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+#ripen::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50% 47% 51% 44%;
+  border: 3px solid var(--ink);
+  background: var(--fruit-color);
+  box-shadow: 0 0 0 2px var(--board);
+}
+#ripen::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50% 47% 51% 44%;
+  border: 3px solid var(--ink);
+  background: var(--fruit-color);
+  box-shadow: 0 0 0 2px var(--board);
+}
+#ripen:focus-visible {
+  outline: 2px dashed var(--ink);
+}
+[data-phase='division'] #title::after {
+  background: #a6d880;
+}
+[data-phase='expansion'] #title::after {
+  background: #8cd5fb;
+}
+[data-phase='ripening'] #title::after {
+  background: var(--fruit-color);
+}
+#board {
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  pointer-events: none;
+}
+#sun {
+  transform: translate(-50%, -50%);
+  touch-action: none;
+  cursor: grab;
+}
+#soil,
+#soil:active,
+.soil-turn,
+.soil-turn:active {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  touch-action: manipulation;
+  border-radius: 50%;
+}
+#soil {
+  cursor: crosshair;
+}
+.soil-turn {
+  flex-direction: column;
+  font: 400 clamp(22px, min(7.1vw, 6vh), 33px)/1 var(--hand);
+}
+:lang(zh-CN) .soil-turn {
+  font-size: clamp(16px, min(5vw, 4.8vh), 24px);
+}
+.soil-turn svg {
+  width: 80%;
+  height: 49%;
+  stroke-width: 3.4;
+}
+.soil-turn span {
+  transform: rotate(-5deg);
+}
+.soil-turn:active,
+.soil-turn:focus-visible,
+#retry {
+  color: var(--red);
+}
+@media (hover: hover) {
+  .soil-turn:hover {
+    color: var(--red);
+  }
+}
+#sun:active {
+  transform: translate(-50%, -50%);
+  cursor: grabbing;
+}
+#autoplay[aria-pressed='false'] .resume,
+#autoplay[aria-pressed='true'] .pause {
+  display: none;
+}
+#autoplay .pause {
+  stroke-width: 3.5;
+}
+#autoplay {
+  color: var(--soft);
+}
+#pace .ink {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 5px;
+  bottom: -6px;
+  background: var(--red);
+  clip-path: polygon(0 37%, 30% 18%, 78% 7%, 100% 3%, 97% 60%, 55% 49%, 2% 93%);
+  transform-origin: left;
+  transform: scaleX(var(--progress, 0));
+}
+#pace:not([data-state='resume']) .ink {
+  visibility: hidden;
+}
+#soil:focus-visible {
+  outline-offset: 6px;
+}
+/* Keyboard focus belongs to the sun, not its full-width drag area. */
+#sun:focus-visible {
+  outline: none;
+}
+#sun:focus-visible::before {
+  content: '';
+  position: absolute;
+  top: 37%;
+  left: 50%;
+  height: 78%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  outline: 2px dashed var(--ink);
+}
+.heading {
+  top: 3.8vh;
+}
+#title {
+  font-size: clamp(25px, min(8.8vw, 7.4vh), 55px);
+  margin-top: 0;
+}
+:lang(zh-CN) #title {
+  font-size: clamp(24px, min(8vw, 6.8vh), 48px);
+}
+#prompt,
+#explanation {
+  font: 500 clamp(16px, min(1.85vw, 3.35vh), 22px)/1.32 var(--body);
+  letter-spacing: -0.015em;
+  margin: clamp(15px, 3.6vh, 26px) auto 0;
+  text-align: center;
+  text-wrap: balance;
+}
+#prompt {
+  width: 95%;
+}
+#explanation {
+  position: absolute;
+  left: 50%;
+  width: min(92%, 700px);
+  margin: 0;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+#senses button,
+#senses button:active {
+  transform: translate(-50%, -50%);
+  border-radius: 37%;
+}
+#study {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--soft);
+  pointer-events: auto;
+  text-decoration: none;
+}
+#study:hover {
+  color: var(--red);
+}
+#study svg {
+  width: 1.45em;
+  height: 1.45em;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#study,
+#experiment footer button {
+  font-size: clamp(14px, 1.35vw, 19px);
+  gap: 6px;
+}
+#experiment footer svg {
+  display: block;
+  width: 1.45em;
+  height: 1.45em;
+}
+#study {
+  gap: 2px;
+  color: var(--ink);
+}
+#study svg {
+  width: 1.1em;
+}
+#detail article {
+  padding-top: 24px;
+}
+#name {
+  margin: 0 26px 10px 0;
+}
+#cells {
+  display: block;
+  width: 100%;
+}
+#detailText {
+  font-weight: 400;
+  line-height: 1.45;
+}
+#source {
+  font-size: 14px;
+  color: var(--ink);
+  text-decoration-color: var(--red);
+  text-underline-offset: 4px;
+}
+#experiment[data-phase='explained'] #title::after,
+#experiment[data-phase='lit'] #title::after {
+  background: var(--red);
+}
+#experiment[data-phase='explained'] #soil {
+  cursor: pointer;
+}
+#experiment.erasing :is(.heading, #explanation, #closer, #retry) {
+  filter: opacity(var(--last-ink, 1));
+  pointer-events: none;
+}
+/* The board and lettering share a clock, including while the tab is hidden. */
+[data-phase='rising'] #title {
+  clip-path: inset(-30% calc(105% - 1.1 * var(--written)) -35% -6%);
+}
+[data-phase='rising'] #explanation {
+  opacity: var(--caption);
+}
+[data-phase='vine'] :is(.heading, #explanation) {
+  opacity: var(--season-ink, 1);
+}
+[data-phase='returning'] :is(.heading, #explanation) {
+  opacity: 0;
+}
+[data-phase='seed'] #title::after {
+  background: var(--red);
+}
+#experiment button:disabled {
+  cursor: default;
+}
+@media (max-aspect-ratio: 1/1) {
+  .heading {
+    top: max(51px, 7.6vh);
+  }
+  #title {
+    font-size: clamp(24px, min(8.7vw, 6.5vh), 51px);
+  }
+  #prompt,
+  #explanation {
+    font-size: clamp(15px, 4.28vw, 21px);
+  }
+  #prompt {
+    margin-top: clamp(14px, 2.9vh, 23px);
+    width: 99%;
+  }
+}
+@media (max-height: 430px) and (min-aspect-ratio: 1/1) {
+  #title {
+    font-size: clamp(22px, 7.2vh, 30px);
+  }
+  #prompt,
+  #explanation {
+    font-size: clamp(14px, 3.6vh, 16px);
+  }
+  #prompt {
+    margin-top: 12px;
+  }
+  #explanation {
+    width: 43%;
+    left: 72%;
+    line-height: 1.4;
+  }
+  #experiment[data-part='shoot'] #explanation {
+    width: 36%;
+    left: 79%;
+  }
+}
+/* Reserve a separate line for the cue when a long question won't fit
+   between it and the restart control in a nearly square embed. */
+@media (min-aspect-ratio: 1/1) and (max-width: 920px) and (min-height: 431px),
+  (min-aspect-ratio: 1/1) and (max-width: 589px) {
+  #experiment header {
+    top: 2px;
+  }
+  #pace {
+    left: 50%;
+    transform: translate(-50%, -50%);
+  }
+  #experiment .heading {
+    top: 49px;
+  }
+  #experiment #title {
+    font-size: min(8vw, 6.3vh);
+  }
+}
+@media (max-width: 342px) {
+  #experiment footer svg {
+    width: 1.21em;
+    height: 1.21em;
+  }
+  #experiment footer button {
+    gap: 3px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-phase='vine'] #title,
+  [data-phase='division'] #title,
+  [data-phase='expansion'] #title,
+  [data-phase='ripening'] #title,
+  [data-phase='reaching'] #title,
+  [data-phase='lit'] #title {
+    animation: handwrite 0.44s ease-out both;
+  }
+  [data-phase='reaching'] #explanation {
+    animation: write-in 0.36s ease-out 0.16s both;
+  }
+  [data-phase='explained'] #explanation,
+  [data-phase='lit'] #explanation {
+    animation: write-in 0.32s ease-out 0.25s both;
+  }
+}
+@keyframes handwrite {
+  from {
+    clip-path: inset(-30% 105% -35% -6%);
+  }
+  to {
+    clip-path: inset(-30% -5% -35% -6%);
+  }
+}
+@keyframes write-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

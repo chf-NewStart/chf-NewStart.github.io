@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101211">
+  <meta name="robots" content="noindex">
+  <title>A tomato seed · The Understory</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="garden.css">
+  <link id="growth-style" rel="stylesheet" href="down.css">
+  <script defer src="garden-sounds.js"></script>
+  <script defer src="garden-art.js"></script>
+  <script defer src="garden-recap.js"></script>
+  <script defer src="zh.js"></script>
+  <script defer src="garden-layout.js"></script>
+  <script defer src="game.js"></script>
+  <script defer src="germination.js"></script>
+  <script defer src="senses-art.js"></script>
+  <script defer src="fruit.js"></script>
+  <script defer src="root-drawing.js"></script>
+  <script defer src="down.js"></script>
+</head>
+<body>
+<main id="experiment" aria-labelledby="title" tabindex="-1">
+  <canvas id="board" aria-hidden="true"></canvas>
+  <header>
+    <nav aria-label="Game controls">
+      <button class="circle" id="sound" aria-label="Turn sound on" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5.5-5v16L7 15H3Z"/><path class="off" d="m16 10 5 5m0-5-5 5"/><path class="on" d="M16 8q3 4 0 8m3-11q5 7 0 14"/></svg>
+      </button>
+      <span id="pace" class="pace" role="status"><span>Watch</span><i class="ink" aria-hidden="true"></i></span>
+      <button class="circle" id="reset" aria-label="Start over"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9a8.5 8.5 0 1 1 .5 7M4 3v6h6"/></svg></button>
+    </nav>
+  </header>
+  <div class="heading">
+    <h1 id="title">A tomato seed</h1>
+    <p id="prompt" role="status">The root comes first.</p>
+  </div>
+  <button type="button" id="turnLeft" class="soil-turn" aria-label="Turn left 15 degrees" hidden>
+    <svg viewBox="0 0 48 30" aria-hidden="true"><path d="M44 25Q32 1 6 14M12 3L5 15L19 18"/></svg>
+    <span aria-hidden="true">15°</span>
+  </button>
+  <button type="button" id="turnRight" class="soil-turn" aria-label="Turn right 15 degrees" hidden>
+    <svg viewBox="0 0 48 30" aria-hidden="true"><path d="M4 26Q17 2 42 13M35 3L43 14L29 18"/></svg>
+    <span aria-hidden="true">15°</span>
+  </button>
+  <button type="button" id="soil" aria-label="Predict where the root tip will end" aria-describedby="prompt" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown" hidden></button>
+  <button type="button" id="sun" aria-label="Move the sun" aria-describedby="explanation" aria-keyshortcuts="ArrowLeft ArrowRight" hidden></button>
+  <div id="senses" hidden>
+    <button type="button" id="hear" aria-label="Hear" aria-pressed="false"></button>
+    <button type="button" id="smell" aria-label="Smell" aria-pressed="false"></button>
+    <button type="button" id="taste" aria-label="Taste" aria-pressed="false"></button>
+    <button type="button" id="feel" aria-label="Feel" aria-pressed="false"></button>
+  </div>
+  <button type="button" id="divide" aria-label="Divide a cell" aria-describedby="explanation" hidden></button>
+  <button type="button" id="water" aria-label="Add a drop of water" aria-describedby="explanation" hidden></button>
+  <input id="ripen" type="range" min="0" max="100" value="0" aria-label="Time" aria-describedby="explanation" hidden>
+  <div id="explanation" role="status" hidden></div>
+  <footer>
+    <button id="autoplay" type="button" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause" d="M8 4v16M16 4v16"/><path class="resume" d="M6 4L19 12 6 20Z"/></svg>
+      <span>Pause</span>
+    </button>
+    <button type="button" id="motion" aria-pressed="false" hidden>
+      <svg viewBox="0 0 26 26" aria-hidden="true"><path d="M4 18L11 3Q12 1 14 2L21 6Q22 7 21 9L14 23Q13 25 11 24L5 21Q3 20 4 18ZM9 19L12 20M2 11Q2 6 6 4M24 15Q24 20 20 22"/></svg>
+      <span>Use tilt</span>
+    </button>
+    <button type="button" id="retry" hidden><span>Try again</span></button>
+    <button type="button" id="closer" aria-haspopup="dialog" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M16 16L22 22M7 10h6m-3 -3v6"/></svg>
+      <span>Look closer</span>
+    </button>
+    <a id="study" target="_blank" rel="noopener noreferrer" hidden>
+      <span>Read the study</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19Q13 10 19 5M7 5L19 5L19 17"/></svg>
+    </a>
+  </footer>
+  <noscript>Enable JavaScript to watch the tomato grow.</noscript>
+</main>
+<dialog id="detail" aria-labelledby="name">
+  <article>
+    <button class="circle" id="dismiss" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <h2 id="name">Gravitropism</h2>
+    <canvas id="cells" width="840" height="310" aria-hidden="true"></canvas>
+    <p id="detailText"></p>
+    <a id="source" href="https://openstax.org/books/biology-2e/pages/30-6-plant-sensory-systems-and-responses" target="_blank" rel="noopener noreferrer">OpenStax · Plant sensory systems</a>
+  </article>
+</dialog>
+<!-- The dispersal game mounts in the same frame after the first fruit ripens. -->
+<template id="wall-session">
+<svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <symbol id="repeat" viewBox="0 0 24 24"><path d="M4 9a8.5 8.5 0 1 1 .5 7M4 3v6h6"/></symbol>
+    <symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5.5-5v16L7 15H3Z"/></symbol>
+    <symbol id="book" viewBox="0 0 24 24"><path d="M12 6C9 4 6 4 2 4v14c4 0 7 0 10 2 3-2 6-2 10-2V4c-4 0-7 0-10 2v14"/></symbol>
+    <symbol id="bulb" viewBox="0 0 24 24"><path d="M9 17c-.5-3-3-3.5-3-7a6 6 0 1 1 12 0c0 3.5-2.5 4-3 7Zm.4 3h5.2M11 22h2M2 9h1m18 0h1M4 3l1 1m14 0 1-1"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+  </defs>
+</svg>
+<main id="garden" aria-labelledby="title">
+  <canvas id="land" aria-hidden="true"></canvas>
+  <canvas id="life" aria-hidden="true"></canvas>
+  <header>
+    <nav aria-label="Game controls">
+      <button id="sound" aria-label="Turn sound on" aria-pressed="false" title="Turn sound on" class="circle">
+        <svg viewBox="0 0 24 24"><use href="#speaker"/><path class="off" d="m16 10 5 5m0-5-5 5"/><path class="on" d="M16 8q3 4 0 8m3-11q5 7 0 14"/></svg>
+      </button>
+      <span id="wallPace" class="pace" role="status"></span>
+      <button id="again" aria-label="Start over" title="Start over" class="circle"><svg><use href="#repeat"/></svg></button>
+    </nav>
+  </header>
+  <div class="heading">
+    <h1 id="title">Over the Wall</h1>
+    <p id="goal" aria-live="polite">You’re a tomato plant. <span>Get a seed over the wall.</span></p>
+  </div>
+  <div id="things" role="group" aria-label="Garden. Touch an object or focus it and press Enter."></div>
+  <div id="pencil" aria-hidden="true"><span>you</span><svg viewBox="0 0 60 46"><path d="M5 3Q0 32 52 40m-12-12q6 9 15 12l-18 3"/></svg></div>
+  <div id="destination" aria-hidden="true"><span>here</span><svg viewBox="0 0 40 52"><path d="M18 2Q36 18 12 48m0-15-1 16 15-8"/></svg></div>
+  <div id="caption" role="status" aria-live="polite" aria-atomic="true"></div>
+  <div id="choice" hidden>
+    <button id="shoo">Shoo it away</button>
+    <button id="feed">Share the fruit</button>
+  </div>
+  <canvas id="recap" role="img" hidden></canvas>
+  <div id="description" class="sr-only" role="status"></div>
+  <footer>
+    <button id="notes"><svg><use href="#book"/></svg><span>Field notes</span></button>
+    <button id="redraw" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15 15 3q2-2 6 4L9 19Zm0 0-1 5 7-1m5-15 6 5M3 22h18"/></svg><span>Redraw</span></button>
+    <button id="hint"><svg><use href="#bulb"/></svg><span>Hint</span></button>
+  </footer>
+  <div id="fault" hidden>The garden couldn’t load. Try refreshing this page.</div>
+  <noscript>Enable JavaScript to play Over the Wall.</noscript>
+</main>
+<dialog id="journal" aria-labelledby="note-title">
+  <article>
+    <button id="dismiss" class="circle" aria-label="Close field notes"><svg><use href="#close"/></svg></button>
+    <div class="byline"><svg><use href="#book"/></svg> Field notes</div>
+    <h2 id="note-title"></h2>
+    <canvas id="drawing" width="840" height="240" aria-hidden="true"></canvas>
+    <div id="copy"></div>
+    <button id="return"></button>
+  </article>
+</dialog>
+</template>
+</body>
+</html>

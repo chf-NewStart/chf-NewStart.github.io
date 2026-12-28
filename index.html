@@ -29,7 +29,7 @@
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon_io/tomato-favicon-16x16.png?v=4">
     <link rel="manifest" href="/site.webmanifest?v=4">
     <link rel="preload" href="fonts/dm-sans-var-latin.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="home.css?v=15">
+    <link rel="stylesheet" href="home.css?v=16">
     <link rel="stylesheet" href="tomato-facts.css">
     <script src="deepseek-config.js" defer></script>
     <script src="tomato-facts.js" defer></script>
@@ -159,24 +159,9 @@
                             <button class="more" type="button" id="factLink" data-en="Show me today's →" data-zh="看看今天的 →">Show me today's →</button>
                         </div>
                     </div>
-                    <figure class="flux panel" id="plantFlux">
-                        <div class="flux-stage">
-                            <canvas class="flux-canvas" tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="24" aria-valuenow="9" aria-label="Live figure: a tomato plant sending sugar from its leaves to its fruit. Left and right arrow keys move the sun; Enter picks a ripe tomato."></canvas>
-                            <p class="flux-hud" aria-hidden="true"><i></i><span class="flux-clock">09:00</span></p>
-                            <p class="flux-drag" aria-hidden="true"><span data-en="← drag the sun →" data-zh="← 拖动太阳 →">← drag the sun →</span></p>
-                        </div>
-                        <figcaption class="flux-copy">
-                            <p class="flux-k"><span data-en="Live figure" data-zh="实时图示">Live figure</span></p>
-                            <h3 data-en="Sugar, from leaf to fruit" data-zh="糖，从叶片到果实">Sugar, from leaf to fruit</h3>
-                            <p data-en="Leaves turn light into sugar, the upper ones shade the rest, and the stem carries it to the fruit that pull hardest. At night, starch banked by day keeps it moving." data-zh="叶片把光变成糖，上层叶片替下层挡光，茎再把糖送到需求最旺的果实。入夜后，白天存下的淀粉继续供糖。">Leaves turn light into sugar, the upper ones shade the rest, and the stem carries it to the fruit that pull hardest. At night, starch banked by day keeps it moving.</p>
-                            <div class="flux-trace">
-                                <canvas class="flux-spark" aria-hidden="true"></canvas>
-                                <p class="flux-legend"><span class="li"><span class="sw sun" aria-hidden="true"></span><span data-en="Light" data-zh="光照">Light</span><b class="flux-light">0%</b></span><span class="li"><span class="sw sugar" aria-hidden="true"></span><span data-en="Sugar reaching fruit" data-zh="运到果实的糖">Sugar reaching fruit</span></span><span class="li when" data-en="last 60 s" data-zh="最近 60 秒">last 60 s</span></p>
-                            </div>
-                            <p class="flux-count"><span data-en="Tomatoes picked" data-zh="已摘番茄">Tomatoes picked</span><b class="flux-picked">0</b><small data-en="tap a red one" data-zh="点一下红色的">tap a red one</small></p>
-                            <p class="flux-note" data-en="A hand-tuned sketch of the flow my PhD models, not the model itself." data-zh="这是我博士课题所研究的糖分流动的手调示意，并非研究模型本身。">A hand-tuned sketch of the flow my PhD models, not the model itself.</p>
-                        </figcaption>
-                    </figure>
+                    <iframe class="understory-game" id="over-the-wall"
+                            title="A tomato’s life, from seed to seed"
+                            src="understory/over-the-wall/index.html" loading="lazy"></iframe>
                 </div>
             </div>
         </section>
@@ -419,7 +404,6 @@
     </script>
     <script src="bio-bg.js" defer></script>
     <script src="site.js" defer></script>
-    <script src="plant-flux.js?v=1" defer></script>
 </body>
 </html>
 

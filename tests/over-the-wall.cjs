@@ -101,8 +101,9 @@ async function play(engine, touch) {
       else await playAgain.press('Enter');
       // Wait for the live seed scene, not just the disappearance of the recap.
       await scope.locator('#experiment[data-phase="seed"] #title')
-        .filter({ hasText: language === 'zh' ? '一粒番茄种子' : 'A tomato seed' })
+        .filter({ hasText: language === 'zh' ? '春天' : 'Spring' })
         .waitFor();
+      assert.match(await scope.locator('#prompt').textContent(), language === 'zh' ? /番茄种子/ : /tomato seed/i);
       assert.ok(await scope.locator('#garden').isHidden(), 'Replay leaves the bird chapter');
       assert.ok(await scope.locator('#recap').isHidden());
       assert.ok(await scope.locator('#redraw').isHidden());
@@ -110,11 +111,11 @@ async function play(engine, touch) {
     }
     await el('bird').waitFor();
     await checkSurface(game);
-    async function switchPhoneLanguage() {
-      await page.locator('#hamburgerBtn').tap();
+    async function switchLanguage() {
+      const menu = page.locator('#hamburgerBtn');
+      if (await menu.isVisible()) await menu.tap();
       await page.locator('#languageToggle').tap();
-      if ((await page.locator('#hamburgerBtn').getAttribute('aria-expanded')) === 'true')
-        await page.locator('#hamburgerBtn').tap();
+      if ((await menu.getAttribute('aria-expanded')) === 'true') await menu.tap();
     }
     assert.equal(await el('fault').isVisible(), false);
     assert.equal(await el('sound').getAttribute('aria-pressed'), 'false');
@@ -150,8 +151,10 @@ async function play(engine, touch) {
     // completed board can appear within a single animation frame.
     await el('garden').evaluate((garden) => {
       window.seasons = [];
+      window.headings = {};
       const stages = new MutationObserver((changes) => {
         for (const change of changes) window.seasons.push(change.oldValue);
+        window.headings[garden.dataset.stage] = garden.querySelector('#title').textContent;
       });
       stages.observe(garden, { attributeFilter: ['data-stage'], attributeOldValue: true });
     });
@@ -160,7 +163,7 @@ async function play(engine, touch) {
     await act('notes');
     await el('note-title').filter({ hasText: 'Did the seed survive?' }).waitFor();
     if (touch) {
-      await switchPhoneLanguage();
+      await switchLanguage();
       await wait('小鸟肚子');
     }
     assert.equal(await el('garden').getAttribute('data-stage'), 'fed');
@@ -168,14 +171,22 @@ async function play(engine, touch) {
     await act('return');
     // Sharing is the last decision. No taps on the bird, cloud or soil.
     await game.locator('#garden[data-stage="recap"]').waitFor({ timeout: seasonTimeout });
-    const trail = await el('garden').evaluate((garden) => [...window.seasons, garden.dataset.stage]);
+    const { trail, headings } = await el('garden').evaluate((garden) => ({
+      trail: [...window.seasons, garden.dataset.stage],
+      headings: window.headings,
+    }));
+    assert.deepEqual(
+      [headings.crossing, headings.senescing, headings.withering, headings.rain],
+      touch ? ['夏天', '秋天', '冬天', '春天'] : ['Summer', 'Autumn', 'Winter', 'Spring'],
+      'The seasons follow the fruit, aging leaves, frost and spring rain',
+    );
     assert.deepEqual(trail.slice(trail.indexOf('fed')), [
       'fed',
       'crossing',
       'dry',
-      'rain',
       'senescing',
       'withering',
+      'rain',
       'decomposing',
       'growing',
       'uptake',
@@ -212,7 +223,7 @@ async function play(engine, touch) {
     await act('return');
     assert.ok(await complete.isVisible(), 'Closing the field note returns to the diagram');
     if (touch) {
-      await switchPhoneLanguage();
+      await switchLanguage();
       await game.locator('#recap[aria-label*="seed" i][data-complete="true"]').waitFor();
       await checkDiagram(game, 'en');
     }
@@ -240,7 +251,28 @@ async function play(engine, touch) {
       await replayFromSeed();
       await page.goto(origin + '/?ending=1#over-the-wall', { waitUntil: 'domcontentloaded' });
       await checkDiagram(game, 'en');
+      // Rotate the completed drawing in place, including the change between
+      // the tablet's collapsed and full navigation menus.
+      const phone = page.viewportSize();
+      const drawing = await complete.elementHandle();
+      for (const [width, height, minHeight] of [[820, 1180, 630], [1180, 820, 590]]) {
+        await page.setViewportSize({ width, height });
+        for (const language of ['zh', 'en']) {
+          await switchLanguage();
+          await game.locator('html[lang^="' + language + '"]').waitFor({ state: 'attached' });
+          await frame.evaluate((f) => f.scrollIntoView({ block: 'start', behavior: 'instant' }));
+          assert.ok(await drawing.evaluate((c) => c.isConnected && c.dataset.complete === 'true'));
+          await checkDiagram(game, language);
+          const box = await frame.boundingBox();
+          const nav = await page.locator('.sticky-nav').boundingBox();
+          assert.ok(box.height >= minHeight, 'The tablet drawing needs room for the middle row');
+          assert.ok(box.y >= nav.y + nav.height && box.y + box.height <= height, 'No vertical clipping');
+          assert.ok(box.x >= 0 && box.x + box.width <= width, 'No horizontal clipping');
+          await el('hint').tap({ trial: true });
+        }
+      }
       await replayFromSeed();
+      await page.setViewportSize(phone);
       await page.goto(origin + '/?ending=1&board=white#over-the-wall', { waitUntil: 'domcontentloaded' });
       await checkDiagram(game, 'en');
       direct.searchParams.set('ending', '1');

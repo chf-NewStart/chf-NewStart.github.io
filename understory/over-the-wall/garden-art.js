@@ -555,25 +555,62 @@ window.GardenArt = (() => {
       oval(head.x, head.y, 5.8 * size, straw);
     }
   }
-  function frost(wilt) {
-    const ice = between(wilt, 0, 0.2) * (1 - between(wilt, 0.62, 0.96));
-    if (!ice) return;
+  // The same flakes follow the season clock on every redraw. Pausing or
+  // turning the phone keeps the gust in place. Reduced motion uses stills.
+  function flurry(wilt, foreground) {
+    if (wilt <= 0 || wilt >= 1) return;
+    const { W, H, B, top, wall, Y, tall } = L;
+    const ceiling = H * (tall ? 0.29 : 0.25);
+    const sky = Y - ceiling;
+    const k = min(1.65, max(0.9, sky / 350));
+    const count = min(670, max(260, (W * sky) / 680));
+    const rand = seeded(foreground ? 682 : 415);
+    const fade = between(wilt, 0, 0.12) * (1 - between(wilt, 0.73, 1));
+    // Two gusts pass from left to right. Near flakes travel farther and
+    // fall faster. The shared swell keeps them moving in loose waves.
+    const wind = wilt * 0.98 + 0.36 * between(wilt, 0.08, 0.45) + 0.24 * between(wilt, 0.56, 0.91);
     g.save();
-    g.globalAlpha *= ice;
-    for (const [x, y, scale] of [
-      [32, 26, 1],
-      [265, 7, 0.72],
-      [20, 145, 0.6],
-      [287, 110, 0.74],
-    ]) {
-      move(x, y, scale, 0.14 * sin(x));
-      for (let i = 0; i < 6; i++) {
-        line('M0 0V-19M-6 -16L0 -10L6 -16', 2.7, '#cbeaf3');
-        g.rotate(PI / 3);
-      }
-      back();
+    for (let i = 0; i < count * (foreground ? 0.37 : 1); i++) {
+      const near = foreground ? 0.72 + 0.28 * rand() : 0.15 + 0.55 * rand();
+      const phase = rand() * tau;
+      const slip = rand() * 1.91 - 1.62;
+      const height = rand() * 1.55 - 0.56;
+      const fall = wilt * (0.21 + near * 0.36 + 0.17 * rand());
+      const flutter = phase + wilt * 13;
+      const across = slip + wind * (0.56 + near * 0.54) + 0.015 * sin(flutter);
+      const wave = sin(6 * height + across * 4 - 11 * wilt);
+      const down = height + fall + 0.047 * wave + 0.019 * cos(flutter);
+      if (across < 0 || across > 1 || down < 0 || down > 1) continue;
+      const x = across * W,
+        y = ceiling + down * sky;
+      if (!foreground && y >= top && abs(x - B) < wall * 0.42) continue;
+      const r = k * (0.62 + 1.59 * near * near);
+      const edge = min(1, down * 7, (1 - down) * 16, across * 32, (1 - across) * 32);
+      g.globalAlpha = fade * edge * (0.39 + 0.61 * near) * (0.89 + 0.11 * sin(flutter));
+      oval(x, y, r * (1.07 + 0.32 * near), '#eff8ff', r * 0.94, 0.36 + 0.32 * wave);
+      if (near > 0.88) oval(x - r * 0.83, y + r * 0.5, r * 0.65, '#deedf6');
     }
     back();
+  }
+  function snowCover(wilt, thaw) {
+    const snow = between(wilt, 0.18, 0.87) * (1 - thaw);
+    if (!snow) return;
+    const { W, Y, top, wall, B, U } = L;
+    const white = '#e2eff4';
+    // A thin cap on the bricks and small drifts on the lee side.
+    move(B, top + 0.5, wall / 100, 0, (snow * wall) / 100);
+    shape('M-52 3Q-48 -6 -33 -5Q-20 -16 -4 -10Q16 -15 24 -9Q52 -10 52 3Q31 6 10 3Q-17 2 -52 3Z', white);
+    back();
+    for (const [x, width, height] of [
+      [0.12, 0.08, 7],
+      [0.43, 0.13, 10],
+      [0.69, 0.09, 14],
+      [0.91, 0.055, 6],
+    ]) {
+      move(x * W, Y, width * W, 0, snow * U * height);
+      shape('M-1 0Q-0.68 -0.17 -0.44 -0.68Q-0.17 -1.2 0.22 -0.52Q0.53 -0.38 1 0Z', white);
+      back();
+    }
   }
   // Split the existing stem at its two main joints. Once the leaves have
   // fallen, the three lengths fold against one another from the tip down.
@@ -582,11 +619,11 @@ window.GardenArt = (() => {
     [144, 186, 154, 102, -1.55, 'M144 186Q147 135 154 102', [0, 1], [3, 4]],
     [154, 102, 143, 15, 1.5, 'M154 102Q169 49 143 15', [5], []],
   ];
-  function bareStem(wilt, decay) {
+  function bareStem(wilt, thaw, decay) {
     let x = 137,
       y = 299;
     sections.forEach(([ax, ay, bx, by, bend, path, limbs, tips], i) => {
-      const fold = bend * between(wilt + decay * 0.7, 0.78 - i * 0.07, 1.16 - i * 0.055);
+      const fold = bend * between(wilt + thaw * 0.2, 0.78 - i * 0.07, 1.16 - i * 0.055);
       move(x, y, 1, fold);
       g.translate(-ax, -ay);
       const colour = wilt < 0.53 ? ink : ochre;
@@ -616,7 +653,7 @@ window.GardenArt = (() => {
       const dir = cos(angle) < 0 ? -1 : 1;
       const droop = angle + dir * 0.79 * wilted;
       const settled = (dir > 0 ? 0 : angle < 0 ? -PI : PI) + sin(3.7 * i) * 0.16;
-      const dx = mix(x, 60 + rand() * 165, fall) + sin(3 * PI * fall) * 14 * dir;
+      const dx = mix(x, 75 + rand() * 165, fall) + 18 * sin(PI * fall) + sin(3 * PI * fall) * 14 * dir;
       const dy = mix(y, 290 - rand() * 9, fall) + dry * 6;
       if (dry === 1) return;
       const angleNow = mix(droop, settled, fall) + 0.46 * sin(fall * 4 * PI);
@@ -836,6 +873,7 @@ window.GardenArt = (() => {
       const rise = between(M.growth, 0.3, 1);
       sun(T, Y - flagH * (1.16 + 0.43 * rise), min(sunR, flagH * 0.28) * rise, 0, t);
     }
+    flurry(wilt, false);
     const shift = M.sway * S;
     g.save();
     g.globalAlpha = 1 - between(decay, 0.06, 0.85);
@@ -844,7 +882,7 @@ window.GardenArt = (() => {
     move(X + shift, Y, S / 300, 0, height / 300);
     if (wilt) {
       g.translate(-141, -300);
-      bareStem(wilt, decay);
+      bareStem(wilt, M.thaw, decay);
       litter(wilt, decay);
     } else if (M.foliage) {
       g.translate(-141, -300);
@@ -854,10 +892,8 @@ window.GardenArt = (() => {
     back();
     if (wilt) {
       for (const f of fruits) fallenFruit(f, wilt, decay);
-      move(X + shift, Y, S / 300, 0, height / 300);
-      g.translate(-141, -300);
-      frost(wilt);
-      back();
+      snowCover(wilt, M.thaw);
+      flurry(wilt, true);
       if (decay) compost(decay);
     } else {
       for (const f of fruits) {
@@ -878,7 +914,8 @@ window.GardenArt = (() => {
     if (stage === 'fed') loupe(b, M.reveal);
     if (cloudAt) cloud(cloudAt);
     for (const p of M.fx) {
-      const c = p.color === '#e86825' || p.color === '#f1713b' ? red : ink;
+      const c =
+        p.color === '#33758d' ? '#a1d5f3' : p.color === '#e86825' || p.color === '#f1713b' ? red : ink;
       dash(p.x, p.y, p.x + p.vx * 0.021, p.y + p.vy * 0.021, max(1.25, p.size), c, min(1, p.life * 4));
     }
   }

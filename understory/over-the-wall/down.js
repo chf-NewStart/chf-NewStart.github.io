@@ -36,25 +36,25 @@
     hear: {
       title: 'Can it hear?',
       action: 'Let the caterpillar chew',
-      text: 'A bite shakes the leaf. In thale cress, those vibrations can prime chemical defences.',
+      text: 'In thale cress, vibrations from chewing can prime chemical defences.',
       url: 'https://pubmed.ncbi.nlm.nih.gov/24985883/',
     },
     smell: {
       title: 'Can it smell?',
       action: 'Release scent from a damaged leaf',
-      text: 'A tomato leaf can absorb a scent from a bitten neighbour and turn it into a defence.',
+      text: 'Tomato leaves can turn a bitten neighbour’s scent into a defence.',
       url: 'https://pubmed.ncbi.nlm.nih.gov/24778218/',
     },
     taste: {
       title: 'Can it taste?',
       action: 'Add nitrate to the soil',
-      text: 'Roots detect dissolved nitrate. Side roots can grow longer in a rich patch.',
+      text: 'Roots sense dissolved nitrate. Side roots can grow longer in rich patches.',
       url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC26916/',
     },
     feel: {
       title: 'Can it feel?',
       action: 'Put a stone in the way',
-      text: 'Cells in the root cap sense pressure. The tip turns and follows the edge of the stone.',
+      text: 'The root cap senses pressure. The tip follows the stone’s edge.',
       url: 'https://pubmed.ncbi.nlm.nih.gov/12581302/',
     },
   };
@@ -87,8 +87,10 @@
     'Use tilt': '用手机倾斜',
     'Tilt on': '感应已开',
     'A tomato seed': '一粒番茄种子',
-    'The root comes first.': '根先长出来。',
-    'A few weeks later…': '几周后……',
+    Spring: '春天',
+    Summer: '夏天',
+    'A tomato seed soaks up rain. The root comes first.': '番茄种子吸足了雨水，最先长出的是根。',
+    'This tomato is ready to pick.': '这颗番茄可以摘了。',
     'New leaves unfold.': '新叶展开了。',
     'Can you spot the flowers?': '找到花了吗？',
     'Where a flower was, a tomato grows.': '花开过的地方，结出了番茄。',
@@ -131,14 +133,14 @@
     'Release scent from a damaged leaf': '让受伤的叶片散发气味',
     'Add nitrate to the soil': '在土里加入硝酸盐',
     'Put a stone in the way': '放块石头挡住根',
-    'A bite shakes the leaf. In thale cress, those vibrations can prime chemical defences.':
-      '毛毛虫啃咬时，叶片会振动。拟南芥能感受到这种振动，提前为化学防御做准备。',
-    'A tomato leaf can absorb a scent from a bitten neighbour and turn it into a defence.':
-      '番茄叶能吸收附近番茄被啃咬后释放的气味分子，把它变成防虫物质。',
-    'Roots detect dissolved nitrate. Side roots can grow longer in a rich patch.':
-      '根能感知溶在水里的硝酸盐。在硝酸盐丰富的地方，侧根可以长得更长。',
-    'Cells in the root cap sense pressure. The tip turns and follows the edge of the stone.':
-      '根冠里的细胞能感知压力。根尖转了个弯，沿着石头的边缘生长。',
+    'In thale cress, vibrations from chewing can prime chemical defences.':
+      '毛毛虫啃叶时的振动能让拟南芥提前为化学防御做准备。',
+    'Tomato leaves can turn a bitten neighbour’s scent into a defence.':
+      '番茄叶能把邻株被啃后释放的气味分子转化成防虫物质。',
+    'Roots sense dissolved nitrate. Side roots can grow longer in rich patches.':
+      '根能感知溶在水里的硝酸盐。硝酸盐多的地方，侧根能长得更长。',
+    'The root cap senses pressure. The tip follows the stone’s edge.':
+      '根冠感受到压力，根尖就沿着石头的边缘生长。',
     'Blue light activates proteins in the shoot. Watch the tip…': '蓝光激活了嫩芽里的感光蛋白。看看芽尖……',
     Phototropism: '向光性',
     'shaded side': '背光面',
@@ -243,7 +245,7 @@
       : stage === 'seed'
         ? 'A tomato seed'
         : stage === 'vine' || stage === 'returning'
-          ? 'A few weeks later…'
+          ? 'Summer'
           : shoot
             ? lit || stage === 'reaching'
               ? 'Can it see?'
@@ -251,7 +253,8 @@
             : 'Where will it grow?';
     document.title = tr(question);
     if (window.frameElement) window.frameElement.title = document.title;
-    $('title').textContent = end ? tr(lit ? 'Phototropism' : 'Gravitropism') : document.title;
+    $('title').textContent =
+      stage === 'seed' ? tr('Spring') : end ? tr(lit ? 'Phototropism' : 'Gravitropism') : document.title;
     $('name').textContent = tr(lit ? 'Phototropism' : 'Gravitropism');
     $('detailText').textContent = tr(
       lit
@@ -261,7 +264,7 @@
     let line = 'The tip senses gravity. The upper side grows faster, bending the root down.';
     if (stage === 'explained' && abs(state.bend) < rad)
       line = 'The root already points in the direction of gravity, so it grows straight down.';
-    else if (fruit) line = fruit[1];
+    else if (fruit) line = stage === 'ripening' ? ripeningLine(state.fruit.ripe) : fruit[1];
     else if (stage === 'vine' || stage === 'returning') line = harvestLine();
     else if (lit)
       line = 'The shoot senses blue light. Cells on the shaded side stretch more, bending it toward the sun.';
@@ -541,14 +544,15 @@
       Object.assign(state, { bend: -PI / 2, growth: 1, lift: 1 });
       return explore();
     }
-    state.germination = 0;
+    // Let the first shower reach the seed before the root starts growing.
+    state.germination = reduced.matches ? 0 : -0.16 / 0.84;
     phase('seed');
-    say('The root comes first.');
+    say('A tomato seed soaks up rain. The root comes first.');
     layout();
     run(
       3.15,
       (t) => {
-        state.germination = reduced.matches ? Math.floor(t * 3) / 3 : limit((t - 0.16) / 0.84);
+        state.germination = reduced.matches ? Math.floor(t * 3) / 3 : (t - 0.16) / 0.84;
       },
       ready,
       false,
@@ -679,24 +683,36 @@
   }
   function explore() {
     state.from = null;
+    state.unseen = new Set(Object.keys(senses));
     phase('light');
     layout();
-    // A visitor can explore any drawing. If they just watch, a caterpillar
-    // takes the first bite and the sun moves on its own.
-    hold(2.7, () => observe('hear', true));
+    hold(1.6, nextSense);
+  }
+  function nextSense() {
+    // Tapping a sketch takes it out of the automatic sequence.
+    const [id] = state.unseen;
+    if (id) observe(id, true);
+    else reach(-1, true);
   }
   function observe(id, automatic = false) {
     if (stage !== 'light' || sunDrag != null) return;
     if (!automatic) interacted();
-    state.sense = state.sense === id ? '' : id;
+    state.unseen.delete(id);
+    state.sense = id;
     state.response = paused ? 1 : 0;
     controls();
     layout();
-    const resume = () => reach(-1, true);
-    const linger = () => (automatic ? hold(3.55, resume) : afterExploring(resume));
-    if (!state.sense || paused) return linger();
+    if (paused) return afterExploring(nextSense);
     audio.play({ hear: 'peck', smell: 'rustle', feel: 'thump', taste: 'water' }[id]);
-    run(1.55, (t) => (state.response = t), linger);
+    const sketch = run(
+      1.55,
+      (t) => (state.response = t),
+      () => {
+        // Reduced motion shortens the drawing but leaves the same reading time.
+        if (automatic) hold(3.4 - sketch.duration, nextSense);
+        else afterExploring(nextSense);
+      },
+    );
   }
   for (const id of Object.keys(senses)) $(id).onclick = () => observe(id);
   function reach(dir, automatic = false) {
@@ -895,7 +911,12 @@
     startFrame();
   }
   water.onlostpointercapture = water.onpointercancel = releaseFruit;
+  function ripeningLine(t) {
+    return t === 1 ? 'This tomato is ready to pick.' : fruitStages.ripening[1];
+  }
   function showColour(t) {
+    if (ripeningLine(t) !== ripeningLine(state.fruit.ripe))
+      $('explanation').textContent = tr(ripeningLine(t));
     state.fruit.ripe = t;
     const value = Math.round(100 * t);
     if (ripen.valueAsNumber !== value) ripen.value = value;

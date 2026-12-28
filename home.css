@@ -243,11 +243,14 @@ body.has-bio-bg {
     display: block;
     width: 100%;
     min-width: 0;
-    height: clamp(430px, min(51vw, 100svh - var(--nav-h) - 44px), 600px);
+    height: clamp(430px, min(64vw, 100svh - var(--nav-h) - 44px), 760px);
     border: 0;
     border-radius: 24px;
     background: #101211;
     color-scheme: dark;
+}
+@media (min-width: 701px) and (orientation: portrait) {
+    .understory-game { height: min(106vw, 100svh - var(--nav-h) - 44px, 1060px); }
 }
 @media (max-width: 700px) {
     .understory-game {

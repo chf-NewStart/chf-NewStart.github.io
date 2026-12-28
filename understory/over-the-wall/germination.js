@@ -19,7 +19,54 @@ window.Germination = (() => {
     const u = Math.max(0, Math.min(1, (t - start) / (end - start)));
     return u * u * (3 - 2 * u);
   }
+  // The shower starts in the short lead-in before the root appears at t = 0.
+  // Tie each stroke to the germination clock so pauses and stills hold steady.
+  function shower(t, stroke) {
+    const water = '#8cd5fb';
+    const rain = 1 - progress(t, 0.05, 0.23);
+    const wet = progress(t, -0.16, 0.02) * (1 - progress(t, 0.13, 0.34));
+    for (let i = 0; i < 14 && rain; i++) {
+      const x = -71 + i * 10.5 + 2 * Math.sin(5 * i);
+      const height = Math.sqrt(112 ** 2 - (x + 8) ** 2) - 53;
+      const u = ((t + 0.2) * (5 + (i % 3) * 0.46) + i * 0.617) % 1;
+      if (u < 0.8) {
+        const h = height * (1 - u / 0.8);
+        const length = Math.min(height - h, 7 + (i % 4) * 1.4);
+        const dx = 0.14 + 0.04 * (i % 3);
+        stroke(x + dx * h, -53 - h, x + dx * (h + length), -53 - h - length, 1.9, water, rain * 0.83);
+      } else {
+        const f = (u - 0.8) / 0.2;
+        for (const side of [-1, 1]) {
+          const dx = side * (2 + 4 * f);
+          stroke(x + dx, -53 - 3 * f, x + dx * 1.5, -55 - 4 * f, 1.5, water, rain * (1 - f));
+        }
+      }
+    }
+    // Water seeps through the topsoil to the swelling seed coat.
+    for (const [x, depth, drift] of [
+      [-23, 22, 11],
+      [-5, 15, 3],
+      [21, 12, -5],
+    ]) {
+      const reach = progress(t, -0.13, 0.06);
+      stroke(x - 6, -48, x + 4, -48.5, 1.7, water, wet * 0.68);
+      for (let i = 0; i < 3 && reach > i / 3; i++) {
+        const a = i / 3,
+          b = Math.min(reach, a + 0.2);
+        stroke(
+          x + drift * a * a,
+          -46 + depth * a,
+          x + drift * b * b,
+          -46 + depth * b,
+          1.8,
+          water,
+          wet * 0.62,
+        );
+      }
+    }
+  }
   function draw(t, { ctx, pen, fill, move, back, stroke, red, ink }) {
+    if (t < 0.34) shower(t, stroke);
     // The radicle emerges first. Hairs appear behind its growing tip.
     const root = progress(t, 0, 0.51);
     if (root > 0) {
@@ -80,7 +127,7 @@ window.Germination = (() => {
       }
     }
 
-    move(0, -27, -0.47);
+    move(0, -27, -0.47, 0.84 + 0.16 * progress(t, -0.08, 0.14));
     fill(coat);
     ctx.save();
     ctx.clip(coat);

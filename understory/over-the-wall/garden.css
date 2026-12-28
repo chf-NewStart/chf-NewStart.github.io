@@ -226,6 +226,20 @@ h1 {
 #title {
   -webkit-text-stroke: 0.018em var(--ink);
 }
+[data-phase='seed'] .heading #title::after,
+[data-season='Spring'] #title::after {
+  background: #a6d880;
+}
+[data-phase='vine'] #title::after,
+[data-season='Summer'] #title::after {
+  background: var(--red);
+}
+[data-season='Autumn'] #title::after {
+  background: #f6bc64;
+}
+[data-season='Winter'] #title::after {
+  background: #c9eaff;
+}
 :root:lang(zh-CN) h1 {
   letter-spacing: 0.05em;
   font-weight: 600;

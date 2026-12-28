@@ -41,11 +41,23 @@ window.startWall = function startWall(options) {
     cue.dataset.state = turn ? 'turn' : 'watch';
     cue.textContent = turn ? (zh ? '轮到你了' : 'Your turn') : zh ? '看一看' : 'Watch';
   }
+  const seasons = {
+    eating: 'Summer',
+    fed: 'Summer',
+    crossing: 'Summer',
+    dry: 'Autumn',
+    senescing: 'Autumn',
+    withering: 'Winter',
+    rain: 'Spring',
+    decomposing: 'Spring',
+    growing: 'Spring',
+    uptake: 'Spring',
+    won: 'Spring',
+    recap: 'Spring',
+  };
   function headline() {
-    const season = ['senescing', 'withering', 'decomposing', 'growing', 'uptake', 'won', 'recap'].includes(
-      M.stage,
-    );
-    $('title').textContent = tr(season ? 'As seasons change' : 'Over the Wall');
+    garden.dataset.season = seasons[M.stage] || '';
+    $('title').textContent = tr(seasons[M.stage] || 'Over the Wall');
     $('goal').innerHTML = tr(
       M.stage === 'visit'
         ? 'The bird wants a bite. Do you let it?'
@@ -255,6 +267,7 @@ window.startWall = function startWall(options) {
       foliage: 0,
       senescence: 0,
       wilt: 0,
+      thaw: 0,
       decay: 0,
       uptake: 0,
       seedAt: null,
@@ -455,10 +468,9 @@ window.startWall = function startWall(options) {
     say('The bird tilts its head. It’s watching the red fruit.');
   }
   function setWeather() {
-    const landed = M.stage === 'dry' || M.stage === 'rain';
     M.seedAt = {
       x: L.T,
-      y: L.Y - L.patch * 0.22 + (landed ? 0 : 5),
+      y: L.Y - L.patch * 0.22 + 5 * M.thaw,
       r: clamp(L.U * 12, 10, 24),
       angle: -0.27,
     };
@@ -510,20 +522,23 @@ window.startWall = function startWall(options) {
         play('tap');
         puff(L.T, L.Y - 6, '#92522c');
         say('A seed lands in the soil.');
-        animate(0.65, () => {}, rain, true);
+        animate(0.95, (u) => (M.foliage = reduced.matches ? 1 : smooth(u)), ageLeaves, true);
       },
     );
   }
   function rain() {
     step('rain');
     setWeather();
+    say('Rain soaks the soil around the seed.');
     play('water');
     let drops = 0;
     animate(
-      1.26,
+      1.45,
       (u) => {
         const c = M.cloudAt;
-        M.foliage = reduced.matches ? 1 : smooth(u);
+        M.thaw = reduced.matches ? 1 : smooth(u);
+        M.seedAt.y = L.Y - L.patch * 0.22 + 5 * M.thaw;
+        if (reduced.matches) return;
         const span = L.Y - c.y;
         while (drops < min(u, 0.76) * 106) {
           drops++;
@@ -537,12 +552,12 @@ window.startWall = function startWall(options) {
             size: 1.95 * L.U,
           });
         }
-        if (u > 0.63) M.seedAt.y = L.Y - L.patch * 0.22 + u * 5;
       },
       () => {
         M.cloudAt = null;
-        ageLeaves();
+        decompose();
       },
+      true,
     );
   }
   // The lower leaves age while the growing tip is still alive.
@@ -572,7 +587,7 @@ window.startWall = function startWall(options) {
       (u) => {
         M.wilt = reduced.matches ? (u < 0.5 ? 0.35 : 1) : u;
       },
-      decompose,
+      rain,
       true,
     );
   }
@@ -586,7 +601,7 @@ window.startWall = function startWall(options) {
       },
       () => {
         step('growing');
-        say('In spring, the seed sprouts on stored food.');
+        say('The seed sprouts on stored food.');
         play('sprout');
         animate(
           1.6,
@@ -644,7 +659,7 @@ window.startWall = function startWall(options) {
     M.meal = M.fruits[2];
     M.meal.kind = 'eaten';
     M.b.visible = false;
-    M.sunset = M.foliage = M.senescence = M.wilt = M.decay = M.growth = M.uptake = 1;
+    M.sunset = M.foliage = M.senescence = M.wilt = M.thaw = M.decay = M.growth = M.uptake = 1;
     progress = 3;
     $('hint').querySelector('use').setAttribute('href', '#repeat');
     step('won');
@@ -1007,11 +1022,11 @@ window.startWall = function startWall(options) {
       [
         'From seed to seed',
         zh
-          ? '<p>一粒种子靠储存的养分发芽。根往下扎，嫩芽向光生长。叶片制造的糖，一部分运到了果实里。这正是我在温室里研究的问题。</p><p>果实熟了，小鸟吃掉果肉，把种子带到墙的另一边。</p>' +
+          ? '<p>一粒种子靠储存的养分发芽。根往下扎，嫩芽向光生长。植物还能感知振动、气味、养分和触碰。</p><p>花谢后，幼果里的细胞先分裂，再吸水膨大。叶片制造的糖，一部分运到了果实里。这正是我在温室里研究的问题。</p><p>果实熟了，小鸟吃掉果肉，把种子带到墙的另一边。</p>' +
             leafNote +
             soil +
             '<p>读到达尔文写樱桃和草莓的这段话时，我想到了番茄。</p><blockquote>“这种美不过是给鸟兽引路，好让它们吃下果实，把裹着粪肥的种子传到别处。”</blockquote>'
-          : '<p>A seed spends its stored food on a root and a shoot. The root grows down. The shoot bends toward light. In the greenhouse, I study how sugar gets from a leaf to a tomato.</p><p>When the tomato ripens, a bird can carry a seed away.</p>' +
+          : '<p>A seed spends its stored food on a root and a shoot. The root grows down. The shoot bends toward light. Plants also sense vibrations, scents, nutrients and touch.</p><p>As a flower sets fruit, cells divide and then swell with water. In the greenhouse, I study how sugar gets from a leaf to a tomato.</p><p>When the tomato ripens, a bird can carry a seed away.</p>' +
             leafNote +
             soil +
             '<p>This passage about cherries and strawberries made me think of tomatoes.</p><blockquote>“But this beauty serves merely as a guide to birds and beasts, in order that the fruit may be devoured and the manured seeds disseminated…”</blockquote>',

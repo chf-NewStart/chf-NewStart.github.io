@@ -66,12 +66,18 @@ async function growFromSeed() {
     assert.equal(await game.locator('#pace').getAttribute('data-state'), 'watch');
     const fruit = ['vine', 'division', 'expansion', 'ripening'];
     await game.locator('#experiment').evaluate((plant, fruit) => {
-      const log = (window.parent.growthLog = { phases: [], earlyControls: [], ink: {} });
+      const log = (window.parent.growthLog = { phases: [], senses: [], headings: {}, earlyControls: [], ink: {} });
       const record = () => {
         if (!plant.isConnected) return;
         const phase = plant.dataset.phase;
+        if (phase === 'light') {
+          const sketch = plant.querySelector('#senses:not([hidden]) [aria-pressed="true"]')?.id;
+          if (sketch && sketch !== log.senses.at(-1)) log.senses.push(sketch);
+        }
         if (phase !== log.phases.at(-1)) {
           log.phases.push(phase);
+          log.headings[phase] = plant.querySelector('#title').textContent;
+          if (phase === 'reaching') log.senses.push('sun');
           if (fruit.includes(phase)) {
             // A working clock and clickable controls alone won't catch a
             // blank canvas on iOS. Sample the canopy, then each close-up.
@@ -97,12 +103,20 @@ async function growFromSeed() {
       new MutationObserver(record).observe(plant, {
         childList: true,
         subtree: true,
-        attributeFilter: ['data-phase'],
+        attributeFilter: ['data-phase', 'aria-pressed'],
       });
     }, fruit);
     await page.clock.pauseAt(start + 60_000);
-    await page.clock.runFor(75_000);
-    const { phases, earlyControls, ink } = await page.evaluate(() => window.growthLog);
+    await page.clock.runFor(85_000);
+    const { phases, senses, headings, earlyControls, ink } = await page.evaluate(() => window.growthLog);
+    assert.equal(headings.seed, 'Spring');
+    assert.equal(headings.vine, 'Summer');
+    assert.equal(headings.returning, 'Summer');
+    assert.deepEqual(
+      senses,
+      ['hear', 'smell', 'taste', 'feel', 'sun'],
+      'Autoplay shows each sketch before the shoot turns toward the light',
+    );
     let previous = -1;
     for (const phase of [
       'seed',
@@ -164,7 +178,7 @@ async function growFromSeed() {
     await ready.waitFor();
     const toggle = game.locator('#autoplay');
     await toggle.tap();
-    await page.clock.pauseAt(start + 195_000);
+    await page.clock.pauseAt(start + 205_000);
     await page.clock.runFor(12_000);
     assert.ok(await ready.isVisible(), 'Pause holds the root even after the normal delay');
     assert.equal(await game.locator('#pace').getAttribute('data-state'), 'paused');
@@ -177,7 +191,7 @@ async function growFromSeed() {
     await page.goto(origin + '/?experiment=fruit#over-the-wall', { waitUntil: 'domcontentloaded' });
     await frame.scrollIntoViewIfNeeded();
     await game.locator('#divide').waitFor();
-    await page.clock.pauseAt(start + 240_000);
+    await page.clock.pauseAt(start + 250_000);
     await playFruit(page, game);
     assert.deepEqual(errors, []);
     console.log('Passed WebKit seed → root → senses → shoot → vine → division → expansion → ripening → bird');

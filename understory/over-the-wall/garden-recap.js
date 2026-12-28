@@ -15,7 +15,7 @@ window.GardenRecap = (() => {
   const wipeTime = 1.53;
   const passes = ({ H, W }) => (H > W ? 5 : 3);
   const first = 0.065,
-    interval = 0.079;
+    interval = 0.12;
   function path(d) {
     if (!paths.has(d)) {
       measure.setAttribute('d', d);
@@ -33,26 +33,6 @@ window.GardenRecap = (() => {
     ['M-40 33Q-3 31 34 33M28 24l13 -1M-26 41l15 1', 2.6],
     ['M-27 -18l-9 -6M-16 -30l-2 -9M33 -22l8 -7', 3.6, 1],
   ];
-  const root = [
-    ['M-21 -16C-13 -39 13 -46 18 -28Q22 -6 -21 -16Z', 4],
-    ['M-10 -21Q1 -35 8 -27Q7 -22 -10 -21', 3, 1],
-    ['M-43 -9L-26 -10M-13 -8L11 -9M17 -9L36 -11', 2.8],
-    ['M-20 -15C-42 -1 -2 0 -3 19L-4 40M-15 -14C-34 -4 8 -1 0 26L-4 40', 3.6],
-    ['M-7 9Q-18 12 -23 23M-15 14l-11 1M-4 22l-10 9M-1 17l10 6M3 8l6 3', 2.5],
-    ['M27 1Q25 16 28 34M15 21L28 36Q31 27 39 19', 4.4, 1],
-  ];
-  const light = [
-    ['M-41 38Q-17 34 18 38M-10 36Q-18 9 5 -9', 4.1],
-    ['M-9 19Q-39 16 -43 -13Q-14 -11 -9 19L-31 -3', 3.8],
-    ['M-4 6Q19 -3 39 9Q14 28 -4 6L23 10', 3.6],
-    ['M9 -23C10 -41 35 -42 35 -23C34 -6 8 -8 9 -23Z', 4.6, 1],
-    ['M21 -44l-1 -5M35 -37l6 -6M42 -23l7 1M37 -9l6 5M1 -22l-8 1M7 -36l-6 -5', 3.2, 1],
-  ];
-  const senses = [
-    ['M-29 25Q-45 -9 -16 -31Q-10 -18 0 -26Q0 -15 12 -15Q10 -6 22 -5Q32 29 -29 25Z', 4.2],
-    ['M-43 38Q-18 20 0 -10M-17 14l-2 -21M-12 8l21 0M-24 20l16 -1', 3.2],
-    ['M14 -29q8 0 10 8M16 -40Q33 -38 37 -21M40 -9l7 1', 4, 1],
-  ];
   const blossom = [
     ['M-2 5Q-7 23 -20 40M-10 29Q-1 16 19 26Q8 38 -10 29Z', 3.5],
     [
@@ -61,18 +41,6 @@ window.GardenRecap = (() => {
     ],
     ['M-17 -13l-11 -5M1 -25l-1 -7M17 -12l10 -4M12 4l8 6M-12 4l-9 6', 2.55],
     ['M-11 -9C-12 -22 12 -22 11 -8C9 5 -11 4 -11 -9ZM-4 -10l4 -2l-2 7l6 -5', 4.3, 1],
-  ];
-  const division = [
-    ['M-43 5L-39 -24L-5 -38L29 -32L44 -8L35 25L5 37L-24 32Z', 4.1],
-    ['M-19 -6C-30 -5 -25 9 -17 6Q-8 -2 -19 -6M21 -9Q9 -10 13 1Q24 8 25 -4Z', 3.3],
-    ['M-33 -16l3 -5M-28 -14l6 -10M21 20l7 -10M26 22l4 -6', 2.45],
-    ['M-5 -37Q-3 2 5 36M1 -29Q0 -13 6 20', 4, 1],
-  ];
-  const expansion = [
-    ['M-36 -11Q-8 -50 28 -26Q56 5 23 31Q-9 50 -34 22Q-43 7 -36 -11Z', 4.1],
-    ['M-2 -22C-5 -14 -18 -3 -17 6C-17 26 13 23 14 6Q14 -2 -2 -22ZM-10 6q0 6 7 7', 4, 1],
-    ['M-27 -25l-12 -14m0 12l-1 -14l12 1M26 26l13 12m0 -14l2 15l-15 1', 3.45],
-    ['M-31 12l6 9M-23 14l6 8M20 -16l6 7', 2.65],
   ];
   // Follow the marked seed through the fruit, bird and landing by the wall.
   const fruit = [
@@ -110,7 +78,7 @@ window.GardenRecap = (() => {
     ['M24 -10Q29 -32 56 -31Q46 -8 24 -10L44 -24', 3.4],
     ['M26 38l-12 8m10 -6l10 6m-10 -5l-2 10', 2.5],
     ['M1 24Q5 14 9 23Q13 11 16 23M44 24l3 -5m1 4l6 -6', 2.45],
-    ['M6 -31l-6 -6M15 -38l-2 -9M40 -40l5 -6', 3.8, 1],
+    ['M6 -31l-6 -6M15 -38l-2 -9', 3.8, 1],
   ];
 
   const seed = [
@@ -118,8 +86,7 @@ window.GardenRecap = (() => {
     ['M-4 2Q2 -4 5 -1Q7 2 2 3L-4 2', 2.6],
   ];
 
-  // The centre shows what happens where the original plant grew. Its
-  // fallen leaves stay on this side of the wall as the seed moves on.
+  // The lower yellow leaf appears again in the soil beneath the plant.
   const plant = [
     ['M-4 41C3 15 -12 -8 1 -56M-1 15Q9 0 33 1M-2 -4Q-12 -21 -39 -19M-1 -28Q12 -43 37 -39', 4.4],
     ['M1 -53Q-8 -71 -29 -67L-22 -58L-26 -57Q-16 -47 1 -53L-15 -60', 3.1],
@@ -129,34 +96,21 @@ window.GardenRecap = (() => {
     ['M30 -39Q47 -47 58 -30L50 -31L51 -26Q39 -25 30 -39L44 -34', 3.1],
     ['M29 1Q44 -15 61 -4L53 1L57 4Q41 13 29 1L46 0', 3.4],
     ['M-1 26Q-15 6 -37 23L-30 24L-33 30Q-20 35 -1 26L-22 24', 3.4, 3],
-    ['M17 -39Q23 -34 19 -29M-22 -17Q-18 -13 -23 -9M19 3Q26 5 24 12', 3.1],
-    ['M19 -28C9 -34 2 -22 9 -13C17 -3 36 -8 32 -23Q29 -32 19 -28Z', 3.5],
-    ['M15 -24L12 -18L21 -24L15 -13L27 -23L22 -12L28 -17', 4.5, 1],
-    ['M-23 -9C-38 -16 -46 2 -33 10C-21 19 -5 7 -10 -4Q-14 -13 -23 -9Z', 3.6],
-    ['M-29 -5L-33 3L-21 -5L-27 7L-15 -3L-19 7L-14 3', 5, 1],
-    ['M24 12C7 5 4 29 21 33C37 37 45 9 24 12Z', 3.6],
-    ['M19 17L15 23L27 16L21 28L33 18L29 26', 4.7, 1],
     ['M-44 43Q-18 39 42 43M-4 43Q-9 52 -26 55M-3 45L-5 61M0 44Q7 54 21 53M8 51L15 60', 3.2],
   ];
-  const uptake = [
-    ['M-60 1Q-41 -1 -6 1T59 0', 3.2],
-    ['M-57 -5Q-56 -28 -17 -24Q-20 -4 -57 -5ZM-60 -3L-30 -18M-44 -11L-42 -18', 3.3, 3],
-    ['M-9 0L-10 -31L8 -32L9 1M-9 -21H8M-9 -10H8M0 -31V-21M-2 -10V1', 2.8],
-    ['M38 -1Q40 -7 38 -16Q23 -13 17 -28Q31 -29 38 -16Q41 -33 58 -34Q55 -18 38 -16', 3.5],
-    ['M38 1Q39 12 30 26M37 10L49 21M35 16L23 15', 3.4],
-    ['M-42 9l1 1M-31 16l1 1M-18 20h1M-4 21h1M9 19l1 -1M22 15h1', 6.4, 2],
+  const litter = [
+    ['M-34 10Q-30 -21 34 -22Q28 12 -34 10ZM-41 14Q-13 2 21 -14M-20 4L-16 -7M-5 -3L10 0', 3.6, 3],
+    ['M-48 19Q-18 16 -3 18T43 18M-26 24h9M5 26l8 -1M30 23l6 -1', 2.4],
+    ['M-18 29h1M-6 35h1M12 32h1', 5, 2],
   ];
-  const fall = [['M0 -19Q10 -10 2 19M-6 6L2 20L15 9', 3.6, 1]];
+  // Six landmarks keep the clockwise route legible. The field notes
+  // and accessible description keep the details of each observation.
   const stages = [
     { label: 'Seed', sketch: kernel },
-    { label: 'Root', sketch: root },
-    { label: 'Shoot', sketch: light },
-    { label: 'Senses', sketch: senses },
+    { label: 'Plant', sketch: plant, scale: 0.73 },
     { label: 'Flower', sketch: blossom },
-    { label: 'Cells divide', sketch: division },
-    { label: 'Cells swell', sketch: expansion },
-    { label: 'Fruit ripens', sketch: fruit, seedAt: [17, 3] },
-    { label: 'Bird', sketch: flight, scale: 0.84, seedAt: [17, 11] },
+    { label: 'Fruit', sketch: fruit, seedAt: [17, 3] },
+    { label: 'Bird', sketch: flight, scale: 0.81, seedAt: [17, 11] },
     { label: 'New seed', sketch: landing, scale: 0.84, seedAt: [26, 31] },
   ];
   const lastBeat = first + stages.length * interval;
@@ -168,14 +122,15 @@ window.GardenRecap = (() => {
   function description(story, tr) {
     return [
       'From seed to seed.',
-      'A seed sprouts. Gravity guides the root down and the shoot bends toward light.',
+      'A seed sprouts after spring rain. Gravity guides the root down and the shoot bends toward light.',
       'Plants sense vibrations, scents, nutrients and touch.',
+      'By summer, the plant is flowering.',
       'A flower sets fruit. Its cells divide, then expand as they take in water. The tomato ripens.',
       story,
       'The bird swallows a seed with the pulp and flies over the wall.',
       'The seed passes through intact and lands in the soil.',
-      'As older leaves turn yellow, the plant reuses some of their nitrogen in younger leaves.',
-      'A hard frost ends this tomato’s season.',
+      'In autumn, older leaves turn yellow. The plant reuses some of their nitrogen in younger leaves.',
+      'A hard winter frost kills the old plant.',
       'The old plant decomposes, returning nutrients to the soil.',
       'In spring, the seed sprouts after rain.',
       'Water can carry dissolved nutrients under the wall to the new roots.',
@@ -318,7 +273,6 @@ window.GardenRecap = (() => {
       ctx.restore();
     }
 
-    // The same clockwise path fits a 3 × 4, 4 × 3 or 5 × 2 perimeter.
     // Leave room for the sound control and the cue while drawing.
     const wide = W >= 630 && W >= H * 1.12;
     const titleRoom = wide ? W - 300 : W * 0.85;
@@ -331,55 +285,37 @@ window.GardenRecap = (() => {
     const footer = H - max(48, H * 0.095);
     const bottom = footer - signSize * (wrap ? 2.06 : 1.22) - 8;
     const height = bottom - top;
-    const cols = W < height * 1.14 ? 3 : W < height * 2.05 ? 4 : 5;
-    const half = stages.length / 2;
-    const rows = half + 2 - cols;
-    const cx = W / 2;
-    const cy = (top + bottom) / 2;
-    const col = min(W / cols, height * (rows === 2 ? 0.78 : 0.49));
-    const band = rows === 2 ? min(col * 0.5, height * 0.3) : 0;
-    const row = (height - band) / rows;
-    const size = min(col / 174, row / 157);
-    const label = max(12, min(26, row * 0.18, col * 0.155));
-    function position(i) {
-      // Walk right and down, then mirror those points across the centre.
-      const n = i % half;
-      const direction = i < half ? 1 : -1;
-      const x = min(n, cols - 1) - (cols - 1) / 2;
-      const y = max(0, n - cols + 1) - (rows - 1) / 2;
-      return {
-        x: cx + direction * x * col,
-        y: cy + direction * y * (row + band) - label * 0.73,
-        margin: (stages[i].seedAt ? 73 : 55) * size,
-      };
-    }
-    // Bow the side arrows around the labels, always pointing at the next
-    // drawing. Use the tangent at the tip to orient the two pen flicks.
-    function arrow(i, part) {
+    const cx = W / 2,
+      cy = (top + bottom) / 2;
+    const col = min(W * 0.329, height * 1.15);
+    const size = min(col / 164, height / 388);
+    const label = min(27, max(12, min(height * 0.054, col * 0.15)));
+    const pen = min(1.6, max(0.52, size));
+    const upper = cy - height * 0.321 - label * 0.52;
+    const lower = cy + height * 0.321 - label * 0.52;
+    const points = [
+      [cx - col, upper],
+      [cx, upper],
+      [cx + col, upper],
+      [cx + col, lower],
+      [cx, lower],
+      [cx - col, lower],
+    ];
+
+    function arrow(part, color, [x, y], [mx, my], [ex, ey]) {
       if (part <= 0) return;
-      const a = position(i);
-      const b = position((i + 1) % stages.length);
-      const vertical = a.x === b.x;
-      const sign = vertical ? Math.sign(b.y - a.y) : Math.sign(b.x - a.x);
-      const startX = a.x + sign * (vertical ? col * 0.38 : a.margin);
-      const endX = b.x + sign * (vertical ? col * 0.38 : -b.margin);
-      const startY = a.y + (vertical ? sign * 28 * size : 0);
-      const endY = b.y - (vertical ? sign * 28 * size : 0);
-      const bendX = vertical ? a.x + sign * col * 0.47 : (startX + endX) * 0.5;
-      const bendY = vertical ? (startY + endY) * 0.5 : a.y - sign * 15 * size;
-      const pen = min(1.65, max(0.53, size));
       const shaft = new Path2D();
-      shaft.moveTo(startX, startY);
-      shaft.quadraticCurveTo(bendX, bendY, endX, endY);
-      const extent = Math.hypot(endX - startX, endY - startY) + 10 * size;
+      shaft.moveTo(x, y);
+      shaft.quadraticCurveTo(mx, my, ex, ey);
+      const len = Math.hypot(ex - x, ey - y) * 1.08;
       ctx.save();
-      if (part < 0.72) ctx.setLineDash([(extent * part) / 0.72, extent * 2]);
-      art.stroke(ctx, shaft, pen * 3.1, ink);
-      if (part > 0.72) {
-        ctx.translate(endX, endY);
-        ctx.rotate(Math.atan2(endY - bendY, endX - bendX));
+      if (part < 0.77) ctx.setLineDash([(len * part) / 0.77, len * 2]);
+      art.stroke(ctx, shaft, pen * 2.85, color);
+      if (part > 0.77) {
+        ctx.translate(ex, ey);
+        ctx.rotate(Math.atan2(ey - my, ex - mx));
         ctx.scale(pen, pen);
-        trace('M-12 -8Q-9 -3 0 0L-12 8', 3.4, ink, (part - 0.72) / 0.28);
+        trace('M-12 -8Q-9 -3 0 0L-12 8', 3.15, color, (part - 0.77) / 0.23);
       }
       ctx.restore();
     }
@@ -387,54 +323,66 @@ window.GardenRecap = (() => {
     stages.forEach((step, i) => {
       const start = first + i * interval;
       if (t < start) return;
-      const { x, y } = position(i);
+      const [x, y] = points[i];
+      const [nx, ny] = points[(i + 1) % points.length];
       const scale = size * (step.scale || 1);
       ctx.save();
       ctx.translate(x, y);
-      // Follow the route towards the new seed, even when the board turns.
-      if (step.sketch === flight) {
-        if (cols === 3) ctx.rotate(-0.38);
-        else ctx.scale(-1, 1);
-      }
-      sketch(step.sketch, 0, 0, scale, at(start, 0.047));
+      if (step.sketch === flight) ctx.scale(-1, 1);
+      sketch(step.sketch, 0, 0, scale, at(start, 0.067));
       if (step.seedAt) {
         const [sx, sy] = step.seedAt;
-        sketch(seed, sx * scale, sy * scale, size, at(start + 0.041, 0.012));
+        sketch(seed, sx * scale, sy * scale, size, at(start + 0.06, 0.019));
       }
       ctx.restore();
-      words(tr(step.label), x, y + 49 * size + label * 0.68, label, col * 0.78, at(start + 0.037, 0.023));
-      arrow(i, at(start + 0.057, 0.022));
+      words(tr(step.label), x, y + 52 * size + label * 0.68, label, col * 0.8, at(start + 0.058, 0.031));
+      const part = at(start + 0.084, 0.036);
+      if (x === nx) {
+        // Bow around the labels on either side of the board.
+        const side = Math.sign(ny - y);
+        const topInset = 49 * size,
+          bottomInset = 62 * size;
+        arrow(
+          part,
+          ink,
+          [x + side * (side > 0 ? topInset : bottomInset), y + side * 31 * size],
+          [x + side * min(col * 0.51, size * 112), cy],
+          [x + side * (side > 0 ? bottomInset : topInset), ny - side * 31 * size],
+        );
+      } else {
+        const dir = Math.sign(nx - x);
+        const margin = size * (i >= 3 ? 66 : 54);
+        arrow(part, ink, [x + dir * margin, y], [(x + nx) / 2, y - dir * 12 * size], [nx - dir * margin, ny]);
+      }
     });
 
     if (t < lastBeat) return;
-    const tall = cols === 3;
-    const space = tall ? 2 * row : rows === 2 ? band : row;
-    const scale = tall
-      ? min(col / 122, (space - label * 1.4) / 226)
-      : min(((cols - 2) * col) / 325, space / 134);
-    ctx.save();
-    ctx.translate(cx, cy - (tall ? label * 0.6 : 0));
-    sketch(plant, tall ? 0 : -87 * scale, tall ? -41 * scale : 0, scale, at(lastBeat, 0.077));
-    ctx.save();
-    if (tall) {
-      ctx.translate(-52 * scale, 24 * scale);
-      ctx.scale(-1, 1);
-    } else ctx.rotate(-PI / 2);
-    sketch(fall, 0, 0, scale, at(lastBeat + 0.077, 0.018));
-    ctx.restore();
-    const x = tall ? 0 : 87 * scale;
-    const y = tall ? 79 * scale : -label * 0.6;
-    sketch(uptake, x, y, scale, at(lastBeat + 0.095, 0.035));
-    const soilLabel = min(label, max(12, scale * 26));
-    words(
-      tr('Root uptake'),
-      x,
-      y + 36 * scale + soilLabel * 0.58,
-      soilLabel,
-      168 * scale,
-      at(lastBeat + 0.12, 0.025),
+    // One shorter path traces nutrients from the aging plant to the new roots.
+    const soilY = cy - label * 0.48;
+    const gold = pens[2];
+    arrow(
+      at(lastBeat, 0.05),
+      gold,
+      [cx - 33 * size, upper + 36 * size],
+      [cx - 88 * size, soilY - 48 * size],
+      [cx - 35 * size, soilY - 10 * size],
     );
-    ctx.restore();
+    sketch(litter, cx, soilY, size, at(lastBeat + 0.045, 0.071));
+    words(
+      tr('Soil nutrients'),
+      cx,
+      soilY + 42 * size + label * 0.65,
+      label * 0.9,
+      col * 0.98,
+      at(lastBeat + 0.1, 0.038),
+    );
+    arrow(
+      at(lastBeat + 0.137, 0.078),
+      gold,
+      [cx - 55 * size, soilY + 23 * size],
+      [cx - col * 0.85, soilY + height * 0.14],
+      [cx - col + 53 * size, lower - 34 * size],
+    );
 
     if (time <= writeAt) return;
     const lines = wrap ? closingLines : [tr(closing)];

@@ -43,7 +43,7 @@ async function checkSurface(scope) {
 
 async function checkDiagram(scope, language, timeout = 15_000) {
   const canvas = scope.locator('#recap[data-complete="true"]');
-  // Allow for the final sprout, wipe, and 6.7-second drawing on slower devices.
+  // Allow for the 8.4-second recap, including the wipe and handwritten closing line.
   await canvas.waitFor({ timeout });
   assert.equal(await scope.locator('#grow').count(), 0, 'Only Play again starts a new life cycle');
   assert.ok(await scope.locator('#again').isHidden(), 'No competing bird chapter reset on the recap');
@@ -57,6 +57,9 @@ async function checkDiagram(scope, language, timeout = 15_000) {
     description,
     language === 'en' ? /water.*nutrients.*under the wall.*new roots/i : /水.*养分.*墙底.*新根/,
   );
+  const closing =
+    language === 'zh' ? '大自然有太多值得我们学习的地方。' : 'There’s so much we can learn from nature.';
+  assert.ok(description.endsWith(closing), 'The recap ends with the closing line in the selected language');
   assert.doesNotMatch(description, /mushrooms?|蘑菇/i);
   assert.doesNotMatch(description, /A meal for a ride|一顿饭，换一趟顺风车/i);
   assert.equal(

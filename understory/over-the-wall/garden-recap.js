@@ -7,7 +7,11 @@ window.GardenRecap = (() => {
   const art = window.GardenArt;
   const paths = new Map();
   const measure = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  const duration = 6.7;
+  const diagramTime = 6.7;
+  const writeAt = diagramTime + 0.35;
+  const duration = writeAt + 1.35;
+  const closingLines = ['There’s so much we can', 'learn from nature.'];
+  const closing = closingLines.join(' ');
   const wipeTime = 1.53;
   const passes = ({ H, W }) => (H > W ? 5 : 3);
   const first = 0.065,
@@ -157,8 +161,9 @@ window.GardenRecap = (() => {
   ];
   const lastBeat = first + stages.length * interval;
   const beats = [0, ...stages.map((_, i) => first + i * interval), lastBeat].map(
-    (f) => wipeTime + f * (duration - wipeTime),
+    (f) => wipeTime + f * (diagramTime - wipeTime),
   );
+  beats.push(writeAt);
 
   function description(story, tr) {
     return [
@@ -174,6 +179,7 @@ window.GardenRecap = (() => {
       'The old plant decomposes, returning nutrients to the soil.',
       'In spring, the seed sprouts after rain.',
       'Water can carry dissolved nutrients under the wall to the new roots.',
+      closing,
     ]
       .map(tr)
       .join(document.documentElement.lang.startsWith('zh') ? '' : ' ');
@@ -253,7 +259,7 @@ window.GardenRecap = (() => {
     }
     ctx.fillStyle = paper;
     ctx.fillRect(0, 0, W, H);
-    const t = time >= duration ? 1 : (time - wipeTime) / (duration - wipeTime);
+    const t = clamp((time - wipeTime) / (diagramTime - wipeTime));
     const zh = document.documentElement.lang.startsWith('zh');
     const at = (start, span) => clamp((t - start) / span);
     function trace(d, w, color, part) {
@@ -277,8 +283,8 @@ window.GardenRecap = (() => {
       }
       ctx.restore();
     }
-    // Labels use the same type as the controls. Save the broad pen for the title.
-    function words(str, x, y, size, room, part, angle = 0) {
+    // Labels use the same type as the controls. The title and closing use the broad pen.
+    function words(str, x, y, size, room, part, angle = 0, underline = 0) {
       if (part <= 0) return;
       ctx.save();
       ctx.translate(x, y);
@@ -302,6 +308,13 @@ window.GardenRecap = (() => {
         ctx.lineWidth = size * 0.022;
         ctx.strokeText(str, 0, 0);
       }
+      if (underline > 0) {
+        // Follow “learn from nature” even when the entire sentence fits on one line.
+        const span = zh ? width * 0.58 : ctx.measureText(closingLines[1]).width;
+        ctx.translate(zh ? 0 : (width - span) / 2, size * (zh ? 0.69 : 0.56));
+        ctx.scale(span / 248, size / 30);
+        trace('M-91 2Q-42 -2 89 -2L-19 3Q40 0 94 0', 2.45, red, underline);
+      }
       ctx.restore();
     }
 
@@ -310,9 +323,13 @@ window.GardenRecap = (() => {
     const wide = W >= 630 && W >= H * 1.12;
     const titleRoom = wide ? W - 300 : W * 0.85;
     const title = min(53, max(22, H * 0.072), titleRoom / 9.2);
-    const titleY = wide ? max(26, H * 0.082) : max(52, H * 0.08) + title * 0.72;
-    const top = titleY + title * 0.9;
-    const bottom = H - max(49, H * 0.1);
+    const titleY = wide ? max(26, H * 0.082) : max(47, H * 0.075) + title * 0.64;
+    const top = titleY + title * 0.8;
+    // Set the space aside from the first stroke so the drawing never jumps.
+    const wrap = !zh && W < 560 && H > 400;
+    const signSize = min(40, H * 0.061, W / (zh ? 19 : wrap ? 10.8 : 20));
+    const footer = H - max(48, H * 0.095);
+    const bottom = footer - signSize * (wrap ? 2.06 : 1.22) - 8;
     const height = bottom - top;
     const cols = W < height * 1.14 ? 3 : W < height * 2.05 ? 4 : 5;
     const half = stages.length / 2;
@@ -418,6 +435,17 @@ window.GardenRecap = (() => {
       at(lastBeat + 0.12, 0.025),
     );
     ctx.restore();
+
+    if (time <= writeAt) return;
+    const lines = wrap ? closingLines : [tr(closing)];
+    const written = clamp((time - writeAt) / (duration - writeAt));
+    const lastY = footer - signSize * (zh ? 0.76 : 0.6) - 4;
+    lines.forEach((text, i) => {
+      const y = lastY - (lines.length - 1 - i) * signSize * 0.91;
+      const part = clamp((written / 0.82) * lines.length - i);
+      const underline = i === lines.length - 1 ? clamp((written - 0.82) / 0.18) : 0;
+      words(text, cx, y, signSize, W * 0.9, part, -0.022, underline);
+    });
   }
   return { draw, description, duration, beats, passes, wipeTime };
 })();

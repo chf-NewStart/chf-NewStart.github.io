@@ -19,6 +19,7 @@ window.gardenZh = {
   'Close field notes': '合上观察笔记',
   'From seed to seed': '从一粒种子到下一粒',
   'From seed to seed.': '从一粒种子到下一粒。',
+  'There’s so much we can learn from nature.': '大自然有太多值得我们学习的地方。',
   'A seed sprouts. Gravity guides the root down and the shoot bends toward light.':
     '种子发芽。根顺着重力向下生长，嫩芽向着光弯曲。',
   'Plants sense vibrations, scents, nutrients and touch.': '植物能感知振动、气味、养分和触碰。',

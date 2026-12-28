@@ -50,6 +50,22 @@ window.gardenZh = {
   'By summer, the plant is flowering.': '到了夏天，番茄开花了。',
   Redraw: '重画',
   'Back to the drawing': '回到图解',
+  tap: '点我',
+  'How does a tomato grow?': '番茄是怎么长大的？',
+  'Close fruit sketch': '关闭番茄生长图解',
+  'Fruit development': '果实发育',
+  Division: '分裂',
+  Expansion: '膨大',
+  Ripening: '成熟',
+  'The flower’s ovary grows into a tomato. Inside, a new wall splits one cell into two.':
+    '花里的子房长成番茄。细胞里形成一道新壁，一个细胞分成两个。',
+  'Water fills a space called the vacuole. As each cell stretches, the whole tomato swells.':
+    '水进入细胞里的液泡。一个个细胞撑大了，整个番茄也就跟着膨大了。',
+  'Green chlorophyll breaks down. A red pigment called lycopene builds up.':
+    '绿色的叶绿素逐渐分解，红色的番茄红素不断积累。',
+  Pause: '暂停',
+  Resume: '继续',
+  Replay: '重播',
   Hint: '提示',
   'Garden. Touch an object or focus it and press Enter.': '花园。轻点物体，或用键盘选中后按回车键。',
   'The garden couldn’t load. Try refreshing this page.': '花园加载失败，请刷新页面再试。',

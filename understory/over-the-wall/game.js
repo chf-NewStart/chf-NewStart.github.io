@@ -14,6 +14,7 @@ window.startWall = function startWall(options) {
   const targets = new Map();
   const recap = $('recap');
   const ending = window.GardenRecap;
+  const inspect = $('inspectFruit');
 
   // L holds the responsive scene measurements, M the current garden state.
   let L,
@@ -35,6 +36,7 @@ window.startWall = function startWall(options) {
   // The game follows the parent site's language, even partway through a turn.
   let zh = false;
   const tr = (text) => (zh && window.gardenZh[text]) || text;
+  const fruitNote = window.FruitNote.setup(tr, () => visible && !document.hidden);
   function showPace() {
     const cue = $('wallPace');
     const turn = ['start', 'fallen', 'visit'].includes(M.stage);
@@ -83,6 +85,7 @@ window.startWall = function startWall(options) {
         ? '翻过那堵墙 · 番茄的互动观察笔记'
         : 'Over the Wall — a playable field note about a tomato plant';
     $('redraw').querySelector('span').textContent = tr('Redraw');
+    fruitNote.translate();
     if (M.stage === 'recap') describeEnding();
     $('destination').querySelector('span').textContent = tr('here');
     document.querySelector('#pencil span').textContent = tr('you');
@@ -253,6 +256,7 @@ window.startWall = function startWall(options) {
     hovered = '';
     sounds.reset();
     recap.hidden = true;
+    inspect.hidden = true;
     recap.dataset.complete = 'false';
     $('description').textContent = '';
     $('redraw').hidden = true;
@@ -719,6 +723,7 @@ window.startWall = function startWall(options) {
     $('redraw').hidden = true;
     recap.dataset.complete = 'false';
     recap.hidden = true;
+    inspect.hidden = true;
     step('won');
     animate(
       0.55,
@@ -892,7 +897,11 @@ window.startWall = function startWall(options) {
   }
   function render() {
     if (M.stage === 'recap') {
-      ending.draw(recap, L, M.time, tr, M.story);
+      const bounds = ending.draw(recap, L, M.time, tr);
+      if (bounds && recap.dataset.complete === 'true') {
+        for (const [key, px] of Object.entries(bounds)) inspect.style[key] = px + 'px';
+        inspect.hidden = false;
+      }
       return;
     }
     const { X, Y, B, T, top, S, height, wall, patch, sunX, sunY, sunR, flagH } = L;

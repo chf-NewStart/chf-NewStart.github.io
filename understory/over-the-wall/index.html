@@ -7,17 +7,18 @@
   <meta name="robots" content="noindex">
   <title>A tomato seed · The Understory</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="garden.css?v=3">
+  <link rel="stylesheet" href="garden.css?v=4">
   <link id="growth-style" rel="stylesheet" href="down.css">
   <script defer src="garden-sounds.js"></script>
   <script defer src="garden-art.js?v=3"></script>
-  <script defer src="garden-recap.js?v=3"></script>
-  <script defer src="zh.js?v=3"></script>
+  <script defer src="garden-recap.js?v=4"></script>
+  <script defer src="zh.js?v=4"></script>
   <script defer src="garden-layout.js"></script>
-  <script defer src="game.js?v=3"></script>
+  <script defer src="game.js?v=4"></script>
   <script defer src="germination.js?v=3"></script>
   <script defer src="senses-art.js"></script>
   <script defer src="fruit.js"></script>
+  <script defer src="fruit-note.js?v=4"></script>
   <script defer src="root-drawing.js"></script>
   <script defer src="down.js?v=3"></script>
 </head>
@@ -123,6 +124,7 @@
     <button id="feed">Share the fruit</button>
   </div>
   <canvas id="recap" role="img" hidden></canvas>
+  <button id="inspectFruit" aria-haspopup="dialog" aria-controls="fruitNote" hidden></button>
   <div id="description" class="sr-only" role="status"></div>
   <footer>
     <button id="notes"><svg><use href="#book"/></svg><span>Field notes</span></button>
@@ -141,6 +143,28 @@
     <div id="copy"></div>
     <button id="return"></button>
   </article>
+</dialog>
+<dialog id="fruitNote" aria-labelledby="fruitQuestion" aria-describedby="fruitCaption">
+  <div class="fruitPage">
+    <button id="fruitClose" class="circle" type="button"><svg aria-hidden="true"><use href="#close"/></svg></button>
+    <h2 id="fruitQuestion" tabindex="-1" autofocus></h2>
+    <canvas id="fruitDetail" width="1380" height="720" aria-hidden="true"></canvas>
+    <div id="fruitSteps" role="group">
+      <button></button><button></button><button></button>
+    </div>
+    <p id="fruitCaption" role="status" aria-atomic="true"></p>
+    <div class="fruitActions">
+      <button id="fruitPause">
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path class="hold" d="M8 4v16M16 4v16"/>
+          <path class="go" d="M6 4L19 12 6 20Z"/>
+          <use class="repeat" href="#repeat"/>
+        </svg>
+        <span></span>
+      </button>
+      <button id="fruitBack"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg><span></span></button>
+    </div>
+  </div>
 </dialog>
 </template>
 </body>

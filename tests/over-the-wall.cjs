@@ -45,6 +45,7 @@ async function checkDiagram(scope, language, timeout = 15_000) {
   const canvas = scope.locator('#recap[data-complete="true"]');
   // Allow for the 8.4-second recap, including the wipe and handwritten closing line.
   await canvas.waitFor({ timeout });
+  assert.ok(await scope.locator('#inspectFruit').isVisible(), 'The finished tomato can be explored');
   assert.equal(await scope.locator('#grow').count(), 0, 'Only Play again starts a new life cycle');
   assert.ok(await scope.locator('#again').isHidden(), 'No competing bird chapter reset on the recap');
   assert.equal((await scope.locator('#hint').textContent()).trim(), language === 'zh' ? '再玩一次' : 'Play again');
@@ -106,6 +107,7 @@ async function play(engine, touch) {
       assert.match(await scope.locator('#prompt').textContent(), language === 'zh' ? /番茄种子/ : /tomato seed/i);
       assert.ok(await scope.locator('#garden').isHidden(), 'Replay leaves the bird chapter');
       assert.ok(await scope.locator('#recap').isHidden());
+      assert.ok(await scope.locator('#inspectFruit').isHidden());
       assert.ok(await scope.locator('#redraw').isHidden());
       await scope.locator('#experiment[data-phase="ready"] #soil').waitFor();
     }
@@ -201,12 +203,52 @@ async function play(engine, touch) {
         assert.ok(await complete.isVisible(), 'Reduced motion draws the whole diagram immediately');
       } else {
         assert.equal(await complete.isVisible(), false, 'The diagram draws in stages');
+        assert.ok(await el('inspectFruit').isHidden(), 'The fruit waits for the last stroke');
       }
       await checkDiagram(game, touch ? 'zh' : 'en');
       assert.ok(await el('things').isHidden(), 'The erased garden cannot receive input');
       assert.ok(await el('redraw').isVisible());
     }
     await checkRecap();
+    // A detour from the closing drawing must leave this particular ending intact.
+    const ending = await complete.elementHandle();
+    const story = await complete.getAttribute('aria-label');
+    const title = game.locator('dialog#fruitNote[open] h2');
+    const steps = game.locator('#fruitSteps button');
+    const active = game.locator('#fruitSteps button[aria-pressed="true"]');
+    await act('inspectFruit');
+    await title.filter({ hasText: touch ? '番茄是怎么长大的？' : 'How does a tomato grow?' }).waitFor();
+    await game.locator('canvas#fruitDetail').waitFor();
+    assert.deepEqual(
+      (await steps.allTextContents()).map((s) => s.trim()),
+      touch ? ['分裂', '膨大', '成熟'] : ['Division', 'Expansion', 'Ripening'],
+    );
+    assert.equal((await active.textContent()).trim(), touch ? '分裂' : 'Division');
+    if (touch) {
+      await act('fruitPause');
+      await steps.nth(1).tap();
+      await switchLanguage();
+      await title.filter({ hasText: 'How does a tomato grow?' }).waitFor();
+      assert.equal((await active.textContent()).trim(), 'Expansion', 'Translation preserves the stage');
+      await steps.nth(2).tap();
+      await switchLanguage();
+      await active.filter({ hasText: '成熟' }).waitFor();
+    } else {
+      const pause = el('fruitPause');
+      const playback = () => pause.evaluate((b) => b.getAttribute('aria-label') || b.textContent.trim());
+      const playing = await playback();
+      await act('fruitPause');
+      assert.notEqual(await playback(), playing, 'Pause offers a way to resume');
+      await act('fruitPause');
+      assert.equal(await playback(), playing);
+      await active.filter({ hasText: 'Expansion' }).waitFor({ timeout: 12_000 });
+      await steps.nth(2).press('Enter');
+      assert.equal((await active.textContent()).trim(), 'Ripening');
+    }
+    await act('fruitBack');
+    assert.ok(await el('fruitNote').isHidden());
+    assert.ok(await ending.evaluate((c) => c.isConnected && c.dataset.complete === 'true'));
+    assert.equal(await complete.getAttribute('aria-label'), story);
     assert.equal((await el('redraw').textContent()).trim(), touch ? '重画' : 'Redraw');
     await act('redraw');
     await checkRecap(true);
@@ -268,6 +310,7 @@ async function play(engine, touch) {
           assert.ok(box.height >= minHeight, 'The tablet drawing needs room for the middle row');
           assert.ok(box.y >= nav.y + nav.height && box.y + box.height <= height, 'No vertical clipping');
           assert.ok(box.x >= 0 && box.x + box.width <= width, 'No horizontal clipping');
+          await el('inspectFruit').tap({ trial: true });
           await el('hint').tap({ trial: true });
         }
       }

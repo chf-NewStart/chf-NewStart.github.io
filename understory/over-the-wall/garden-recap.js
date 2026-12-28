@@ -394,6 +394,24 @@ window.GardenRecap = (() => {
       const underline = i === lines.length - 1 ? clamp((written - 0.82) / 0.18) : 0;
       words(text, cx, y, signSize, W * 0.9, part, -0.022, underline);
     });
+
+    // Keep the touch target and its pen mark tied to the actual fruit,
+    // including when a completed drawing is rotated or translated.
+    if (time < duration) return;
+    const [x, y] = points[3];
+    const hint = max(15, min(32, size * 26));
+    const hintY = y - 77 * size - hint * 0.45;
+    words(tr('tap'), x - size * 28, hintY, hint, size * 72, 1, -0.12);
+    arrow(
+      1,
+      red,
+      [x - size * 44, hintY + hint * 0.7],
+      [x - size * 52, y - 56 * size],
+      [x - size * 34, y - 44 * size],
+    );
+    const width = max(56, size * 120);
+    const hitTop = hintY - hint * 0.65;
+    return { left: x - width / 2, top: hitTop, width, height: y + 52 * size + label * 1.28 - hitTop };
   }
   return { draw, description, duration, beats, passes, wipeTime };
 })();

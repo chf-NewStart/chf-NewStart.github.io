@@ -20,6 +20,9 @@
   const parentQuery = new URLSearchParams(host?.location.search);
   const option = (name) => query.get(name) || parentQuery.get(name);
   const initial = option('experiment');
+  // Previously shared homepage links for wall and season start at the seed.
+  // Keep the standalone chapter links and explicit previews for testing.
+  const preview = query.get('experiment') || parentQuery.get('preview');
   const previewEnding = option('ending') === '1';
   const touch = navigator.maxTouchPoints > 0 || matchMedia('(pointer:coarse)').matches;
   const fruitStages = {
@@ -522,7 +525,7 @@
     say(line);
     layout();
     // Show a few small turns for spectators. Any input takes over this clock.
-    hold(3.4, () => turnSoil(1, 4));
+    hold(2.4, () => turnSoil(1, 4));
   }
   function reset(start = 'seed') {
     cancel();
@@ -567,7 +570,7 @@
     say('A tomato seed soaks up rain. The root comes first.');
     layout();
     run(
-      3.15,
+      2.65,
       (t) => {
         state.germination = reduced.matches ? Math.floor(t * 3) / 3 : (t - 0.16) / 0.84;
       },
@@ -590,7 +593,7 @@
     audio.play('rustle');
     draw();
     run(
-      state.guess || phone ? 0.38 : 0.9,
+      state.guess || phone ? 0.38 : 0.5,
       (t) => {
         state.rotation = start + delta * smooth(limit(t * 2.8));
       },
@@ -599,7 +602,7 @@
         say('A few hours pass…');
         audio.play('sprout');
         run(
-          state.guess || phone ? 1.35 : 2.45,
+          state.guess || phone ? 1.35 : 1.85,
           (t) => {
             state.growth = smooth(limit(t * 1.12));
           },
@@ -616,12 +619,12 @@
                 layout();
                 audio.play('write');
                 run(
-                  state.guess || phone ? 0.5 : 0.81,
+                  state.guess || phone ? 0.5 : 0.65,
                   (t) => {
                     state.reveal = t;
                   },
                   () => {
-                    if (!state.guess && !phone) return hold(3.4, followShoot);
+                    if (!state.guess && !phone) return hold(3, followShoot);
                     // Start the reading interval when the explanation is visible.
                     interacted();
                     afterExploring(followShoot);
@@ -651,7 +654,7 @@
       (t) => (state.rotation = start + (target - start) * smooth(t)),
       () => {
         if (demo > 1) hold(0.18, () => turnSoil(dir, demo - 1));
-        else if (demo) hold(2.2, () => begin(target));
+        else if (demo) hold(1.25, () => begin(target));
         else afterExploring(() => begin(target));
       },
     );
@@ -688,7 +691,7 @@
       layout();
       audio.play('rustle');
       run(
-        2.08,
+        1.55,
         (t) => {
           if (state.lift < 0.63 && t >= 0.63 && !reduced.matches) audio.play('write');
           state.rotation = rotation * (1 - smooth(limit(t / 0.53)));
@@ -708,7 +711,7 @@
     state.unseen = new Set(Object.keys(senses));
     phase('light');
     layout();
-    hold(1.6, nextSense);
+    hold(1.1, nextSense);
   }
   function nextSense() {
     // Tapping a sketch takes it out of the automatic sequence.
@@ -731,7 +734,7 @@
       (t) => (state.response = t),
       () => {
         // Reduced motion shortens the drawing but leaves the same reading time.
-        if (automatic) hold(3.4 - sketch.duration, nextSense);
+        if (automatic) hold(3 - sketch.duration, nextSense);
         else afterExploring(nextSense);
       },
     );
@@ -752,7 +755,7 @@
     function settled() {
       layout();
       const next = () => eraseNotes(growVine);
-      if (automatic) return hold(4, next);
+      if (automatic) return hold(3.3, next);
       interacted();
       afterExploring(next);
     }
@@ -769,7 +772,7 @@
         state.sense = '';
         if (!growth) audio.play('sprout');
         run(
-          2.15 * (1 - growth),
+          1.7 * (1 - growth),
           (t) => (state.reach = growth + (1 - growth) * smooth(t)),
           () => {
             phase('lit');
@@ -791,7 +794,7 @@
     layout();
     audio.play('sprout');
     run(
-      6.3,
+      5.1,
       (t) => {
         const prev = harvestLine();
         // With reduced motion, hold a few still drawings for the same reading time.
@@ -803,7 +806,7 @@
       },
       () =>
         run(
-          1.18,
+          0.8,
           (t) => {
             state.zoom = smooth(t);
             lab.style.setProperty('--season-ink', 1 - state.zoom);
@@ -822,9 +825,9 @@
     const order = [7, 2, 5, 9, 4, 1, 6, 3, 8, 0];
     // Keep handling taps through the last beat, even if every original
     // cell has already split. A player can still divide any daughter.
-    const first = 1.38,
-      interval = 0.52;
-    const duration = first + (order.length - 1) * interval + 1.2;
+    const first = 1.1,
+      interval = 0.42;
+    const duration = first + (order.length - 1) * interval + 0.85;
     run(
       duration,
       (t, dt, waiting) => {
@@ -880,7 +883,7 @@
     phase('expansion');
     layout();
     run(
-      6.6,
+      5.3,
       (t, dt, waiting) => {
         if (waiting && f.splash === 1 && f.size === f.target) return false;
         if (!waiting && f.target < 1 && (f.manual || t >= 0.21 + 0.84 * f.target)) {
@@ -893,7 +896,7 @@
         if (f.splash > 0.36) f.size = min(f.target, f.size + dt * 0.48);
         if (!waiting && f.size === 1) {
           if (f.manual) ripening();
-          else hold(0.95, ripening);
+          else hold(0.5, ripening);
         }
       },
       ripening,
@@ -959,17 +962,17 @@
     state.fruit.size = 1;
     phase('ripening');
     layout();
-    hold(0.8, ripenFromHere);
+    hold(0.55, ripenFromHere);
   }
   function ripenFromHere() {
     const start = state.fruit.ripe;
     run(
-      5.2 * (1 - start) + 0.1,
+      4 * (1 - start) + 0.1,
       (t) => {
         const amount = reduced.matches ? Math.floor(t * 4) / 4 : t;
         showColour(start + (1 - start) * amount);
       },
-      () => hold(1.3, returnToVine),
+      () => hold(0.65, returnToVine),
       false,
     );
   }
@@ -1018,11 +1021,11 @@
     layout();
     audio.play('rustle');
     run(
-      1.16,
+      0.8,
       (t) => (state.zoom = 1 - smooth(t)),
       () => {
         run(
-          1.95,
+          1.45,
           (t) => (state.age = reduced.matches ? (t < 0.65 ? 0.78 : 1) : 0.78 + 0.22 * t),
           finish,
           false,
@@ -1282,21 +1285,18 @@
   // available for replay without reloading the iframe or its audio context.
   function mountWall(arriving) {
     const session = $('wall-session');
-    const style = $('growth-style');
     const wall = [...session.content.cloneNode(true).children];
-    style.disabled = true;
     notes.remove();
     lab.replaceWith(...wall);
     window.startWall({
       soundMuted: muted,
       arriving,
       endingPreview: !arriving && previewEnding,
-      seasonPreview: !arriving && initial === 'season',
+      seasonPreview: !arriving && preview === 'season',
       playAgain(soundMuted) {
         muted = soundMuted;
         wall.forEach((node) => node.remove());
         session.before(lab, notes);
-        style.disabled = false;
         startGrowth('seed');
         lab.focus({ preventScroll: true });
       },
@@ -1315,7 +1315,7 @@
     reset(start);
     language();
   }
-  if (previewEnding || initial === 'wall' || initial === 'season') mountWall(false);
+  if (previewEnding || preview === 'wall' || preview === 'season') mountWall(false);
   else startGrowth(initial);
   document.fonts.ready.then(() => {
     if (lab.isConnected) layout();

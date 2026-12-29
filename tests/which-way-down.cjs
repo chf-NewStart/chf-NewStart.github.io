@@ -40,6 +40,19 @@ function denyMotion() {
   }
 }
 
+async function checkSeedLayout(game) {
+  // A high-resolution bitmap still needs to fit the visible game on replay.
+  const { edges, glyphs } = await game.locator('#experiment[data-phase="seed"] #board').evaluate((board) => {
+    const rect = board.getBoundingClientRect();
+    const glyphs = [...document.querySelectorAll('#autoplay svg path')]
+      .filter((path) => getComputedStyle(path).display !== 'none')
+      .map((path) => path.getAttribute('class'));
+    return { edges: [rect.left, rect.top, rect.right - innerWidth, rect.bottom - innerHeight], glyphs };
+  });
+  assert.ok(edges.every((edge) => Math.abs(edge) <= 1), 'Seed canvas must fill its frame. Edge offsets ' + edges);
+  assert.deepEqual(glyphs, ['pause'], 'The pause icon must appear without the play triangle');
+}
+
 // Exercise the default route with no taps or motion samples. Record changes in
 // the parent so the evidence survives even if the iframe changes documents.
 async function growFromSeed() {
@@ -63,6 +76,7 @@ async function growFromSeed() {
     await page.goto(origin + '/#over-the-wall', { waitUntil: 'domcontentloaded' });
     await frame.scrollIntoViewIfNeeded();
     await game.locator('#experiment[data-phase="seed"]').waitFor();
+    await checkSeedLayout(game);
     assert.equal(await game.locator('#pace').getAttribute('data-state'), 'watch');
     const fruit = ['vine', 'division', 'expansion', 'ripening'];
     await game.locator('#experiment').evaluate((plant, fruit) => {
@@ -93,7 +107,7 @@ async function growFromSeed() {
                   if (pixels[i + 1] > 175 && pixels[i + 3] > 128) log.ink[phase]++;
                 }
               },
-              phase === 'vine' ? 5400 : 1800,
+              phase === 'vine' ? 4400 : 1800,
             );
           }
         }
@@ -158,14 +172,14 @@ async function growFromSeed() {
     await press('feed');
     await page.clock.runFor(500);
     const stage = () => game.locator('#garden').getAttribute('data-stage');
-    assert.equal(await stage(), 'fed');
+    assert.equal(await stage(), 'crossing', 'The bird takes off immediately after its peck');
     await press('notes');
     await page.clock.runFor(5_000);
     assert.ok(await game.locator('#journal[open]').isVisible());
-    assert.equal(await stage(), 'fed', 'Reading a field note pauses the automatic flight');
+    assert.equal(await stage(), 'crossing', 'Reading a field note pauses the automatic flight');
     await press('return');
     await page.clock.runFor(3_000);
-    assert.notEqual(await stage(), 'fed', 'Closing the note lets the bird fly without another tap');
+    assert.notEqual(await stage(), 'crossing', 'Closing the note lets the bird finish flying without another tap');
     await page.emulateMedia({ reducedMotion: 'no-preference' });
 
     // A separate visit can hold a stage indefinitely and resume it.
@@ -432,12 +446,22 @@ async function play(touch) {
       assert.ok(await phase('lit').isVisible());
     }
 
+    if (!touch) {
+      await open('');
+      await checkSeedLayout(game);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+    }
+    await open('ending=1');
+    await game.locator('#recap[data-complete="true"]').waitFor();
+    assert.equal(await el('grow').count(), 0);
+    const replay = el('hint').filter({ hasText: 'Play again' });
+    if (touch) await replay.tap();
+    else {
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await replay.press('Enter');
+    }
+    await checkSeedLayout(game);
     if (touch) {
-      await open('ending=1');
-      await game.locator('#recap[data-complete="true"]').waitFor();
-      assert.equal(await el('grow').count(), 0);
-      await el('hint').filter({ hasText: 'Play again' }).tap();
-      await phase('seed').waitFor();
       await ready();
       await watchSoil();
       const action = await el('soil').evaluate((soil) => getComputedStyle(soil).touchAction);

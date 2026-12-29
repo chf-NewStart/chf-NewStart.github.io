@@ -46,7 +46,6 @@ window.startWall = function startWall(options) {
   }
   const seasons = {
     eating: 'Summer',
-    fed: 'Summer',
     crossing: 'Summer',
     dry: 'Autumn',
     senescing: 'Autumn',
@@ -373,7 +372,7 @@ window.startWall = function startWall(options) {
       },
     );
   }
-  function fly(destination, place, lift, done, duration = 0.79) {
+  function fly(destination, place, lift, done, duration = 0.58) {
     const b = M.b,
       sx = b.x / L.W,
       sy = b.y / L.H;
@@ -432,27 +431,25 @@ window.startWall = function startWall(options) {
     const b = M.b,
       f = M.meal;
     step('eating');
+    b.chirp = false;
+    blinkUntil = 0;
     let swallowed = false;
     animate(
-      0.93,
+      0.4,
       (u) => {
         M.sunset = reduced.matches ? 1 : smooth(u);
-        b.peck = u < 0.5 ? u * 2 : (u - 0.5) * 2;
-        if (u > 0.25 && !swallowed) {
+        b.peck = u;
+        if (u >= 0.48 && !swallowed) {
           swallowed = true;
           play('peck');
           f.kind = 'eaten';
           puff(f.x, f.y, '#f1713b');
         }
-        if (u > 0.74) b.fed = true;
       },
       () => {
         b.peck = 0;
         progress = 1;
-        step('fed');
-        M.reveal = 0;
-        say('The flesh is gone. Look what’s still inside the bird.');
-        animate(2.2, () => {}, cross, true);
+        cross();
       },
     );
   }
@@ -473,35 +470,40 @@ window.startWall = function startWall(options) {
   }
   function cross() {
     step('crossing');
-    say('Over the wall, with a seed on board.');
+    say('The bird carries a seed over the wall.');
     const b = M.b;
-    // A steep takeoff clears the cap before the bird heads into the field.
-    let dropped = false;
     play('wings');
-    b.flying = true;
+    b.fed = b.flying = true;
+    b.dir = -1;
     const origin = b.x / L.W;
+    const release = 0.74;
     animate(
-      1.95,
+      reduced.matches ? 1 : 1.6,
       (u) => {
-        const v = clamp(u / 0.76, 0, 1);
-        if (v > 0.3) b.dir = -1;
-        const advance = smooth(clamp((v - 0.32) / 0.68, 0, 1));
-        b.x = lerp(origin * L.W, L.T, advance);
-        b.y = lerp(L.Y - 5, L.top - L.H * 0.052, smooth(min(1, v / 0.38))) + 0.078 * L.H * advance ** 6;
-        if (u > 0.76) {
-          if (!dropped) {
-            dropped = true;
+        // Rise and move forward on the same stroke. Keep moving past the
+        // release point while the seed follows its own path down to the soil.
+        const t = reduced.matches ? (u < release ? 0.8 : 1 / release) : u / release;
+        const summit = L.top - L.H * 0.036;
+        const dropY = L.top + L.H * 0.012;
+        const startX = origin * L.W;
+        const distance = L.T - 18 * b.scale - startX;
+        b.x = startX + distance * t * (0.22 + 0.78 * t);
+        b.y = t < 0.56
+          ? lerp(L.Y - 5, summit, smooth(t / 0.56))
+          : lerp(summit, dropY, smooth(min(1, (t - 0.56) / 0.44)));
+        if (t >= 1) {
+          if (b.fed) {
             b.fed = false;
             play('bird');
           }
-          const q = (u - 0.76) / 0.24;
-          b.x += q * L.W * 0.4;
-          b.y -= q * q * L.H * 0.16;
+          const q = reduced.matches ? 1 : (u - release) / (1 - release);
+          b.x += q * q * L.W * 0.14;
+          b.y -= q * q * L.H * 0.11;
           M.seedAt = {
             x: L.T,
-            y: lerp(L.top + L.H * 0.024, L.Y - L.patch * 0.22, q * q),
+            y: lerp(dropY - 30 * b.scale, L.Y - L.patch * 0.22, q * q),
             r: clamp(L.U * 12, 10, 24),
-            angle: q * 5 - 0.27,
+            angle: lerp(0.8, 2 * PI - 0.27, q),
           };
         }
       },
@@ -518,6 +520,7 @@ window.startWall = function startWall(options) {
         say('A seed lands in the soil.');
         animate(0.95, (u) => (M.foliage = reduced.matches ? 1 : smooth(u)), ageLeaves, true);
       },
+      true,
     );
   }
   function rain() {
@@ -779,7 +782,7 @@ window.startWall = function startWall(options) {
     if (action || drag || e.button !== 0 || !e.isPrimary || M.stage === 'won') return;
     const f = M.fruits[i],
       target = e.currentTarget;
-    if (M.stage === 'fed' || M.stage === 'dry') return;
+    if (progress) return;
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, f, old: f.kind };
     target.setPointerCapture(e.pointerId);
   }
@@ -919,14 +922,7 @@ window.startWall = function startWall(options) {
     }
     last = ms;
     clock += dt;
-    const need =
-      action ||
-      (M.stage === 'fed' && M.reveal < 1) ||
-      drag ||
-      shaking ||
-      M.sunPulse ||
-      M.fx.length ||
-      M.b.chirp;
+    const need = action || drag || shaking || M.sunPulse || M.fx.length || M.b.chirp;
     if (!reduced.matches || need) {
       if (action) {
         const a = action;
@@ -942,7 +938,6 @@ window.startWall = function startWall(options) {
         requestAnimationFrame(tick);
         return;
       }
-      if (M.stage === 'fed') M.reveal = reduced.matches ? 1 : min(1, M.reveal + dt * 0.97);
       M.b.chirp = clock < blinkUntil;
       M.sunPulse = max(0, M.sunPulse - dt * 1.75);
       shaking = max(0, shaking - dt);

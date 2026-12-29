@@ -463,49 +463,22 @@ window.GardenArt = (() => {
     }
     line('M-12 -14Q-7 -17 -4 -14M6 6l3 -2m3 5 3 -2', 1.8);
     back();
-    move(-6, -28, 1, flying ? -0.79 + sin(t * 23) * 1.15 : 0.22 + 0.018 * cos(t * 2.2));
+    // Keep the upstroke behind the eye and the seed visible on the downstroke.
+    move(flying ? 1 : -6, -28, 1, flying ? -0.42 + sin(t * 23) * 0.83 : 0.22 + 0.018 * cos(t * 2.2));
     const wing = 'M-8 0C-17 -16 -1 -23 16 -18Q31 -12 57 -19L47 -8L55 -10Q33 14 8 9Q-1 8 -8 0Z';
     shape(wing, paper);
     line(wing, 3.2);
     line('M-5 -11Q-4 -2 3 -10Q6 -3 11 -11Q15 -5 18 -10M8 0Q20 0 32 -8M15 4Q34 1 46 -10', 2.45);
     back();
     if (fed) {
-      oval(-18, -20, 15, paper);
-      oval(-18, -20, 12.8, red);
-      seed(-18, -20, 9, -0.65, paper, ink);
+      // The seed stays in the bird's moving silhouette until it drops.
+      const radius = flying ? 18.5 : 12.8;
+      oval(-14, -22, radius + 2, paper);
+      oval(-14, -22, radius, red);
+      seed(-14, -22, radius * 0.73, -0.65, paper, ink);
     }
     back();
     if (chirp) line('M-73 -71l-12 -9M-75 -63l-17 -1M-73 -56l-13 6', 2.85);
-    back();
-  }
-  function loupe(b, phase) {
-    const { W, H, tall } = L;
-    const x = W * (tall ? 0.5 : 0.52),
-      y = H * (tall ? 0.398 : 0.395);
-    const r = min(W * 0.15, H * (tall ? 0.071 : 0.112));
-    const sx = b.x - b.dir * 18 * b.scale,
-      sy = b.y - 31 * b.scale;
-    const f = min(1, phase * 2.5);
-    move(0, 0);
-    g.globalAlpha = f;
-    g.setLineDash([4, 5]);
-    dash(sx, sy, x, y, 4.1, paper);
-    dash(sx, sy, x, y, 1.8, ink);
-    g.setLineDash([]);
-    oval(sx, sy, 12 * b.scale, red);
-    seed(sx, sy, 9 * b.scale, -0.6, ink, paper);
-    move(x, y, (r / 63) * (0.72 + 0.28 * f));
-    oval(0, 0, 64, paper);
-    line('M-5 -61C30 -65 61 -37 62 0C62 38 31 62 0 62C-34 63 -64 36 -61 -3C-59 -40 -38 -59 -4 -61', 3.7);
-    line('M6 -55Q44 -51 53 -14M-55 4Q-51 41 -21 50', 2);
-    for (let j = 0; j < 11; j++) {
-      const a = j * 2.4;
-      move(36 * cos(a), 36 * sin(a), 1, a);
-      dash(5, -2, 5, 5, 10 - phase * 6.6, red, 1 - phase * 0.35);
-      back();
-    }
-    seed(0, 0, 27, -0.52);
-    back();
     back();
   }
   // One shower across the garden. Fade in below the caption and stop
@@ -967,7 +940,6 @@ window.GardenArt = (() => {
       seedling(M.growth);
     }
     if (soil) nutrients(M, soil);
-    if (stage === 'fed') loupe(b, M.reveal);
     if (stage === 'rain') shower(M.rain);
     for (const p of M.fx) {
       const c = p.color === '#e86825' || p.color === '#f1713b' ? red : ink;

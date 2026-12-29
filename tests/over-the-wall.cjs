@@ -88,7 +88,7 @@ async function play(engine, touch) {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.route('**/*', fixture);
-    await page.goto(origin + '/?experiment=wall#over-the-wall', { waitUntil: 'domcontentloaded' });
+    await page.goto(origin + '/?preview=wall#over-the-wall', { waitUntil: 'domcontentloaded' });
     assert.equal(await page.locator('#plantFlux,script[src*="plant-flux"]').count(), 0);
     const frame = page.locator('#research-section iframe#over-the-wall');
     await frame.scrollIntoViewIfNeeded();
@@ -176,14 +176,15 @@ async function play(engine, touch) {
       stages.observe(garden, { attributeFilter: ['data-stage'], attributeOldValue: true });
     });
     await act('feed');
-    await wait('still inside');
+    await wait('carries a seed');
     await act('notes');
     await el('note-title').filter({ hasText: 'Did the seed survive?' }).waitFor();
     if (touch) {
       await switchLanguage();
-      await wait('小鸟肚子');
+      await wait('小鸟带着一粒种子');
+      assert.equal(await el('title').textContent(), '夏天', 'The paused flight translates in place');
     }
-    assert.equal(await el('garden').getAttribute('data-stage'), 'fed');
+    assert.equal(await el('garden').getAttribute('data-stage'), 'crossing');
     assert.equal(await el('wallPace').getAttribute('data-state'), 'watch');
     await act('return');
     // Sharing is the last decision. The spring shower runs on its own.
@@ -215,11 +216,11 @@ async function play(engine, touch) {
     }));
     assert.deepEqual(
       [headings.crossing, headings.senescing, headings.withering, headings.rain],
-      touch ? ['夏天', '秋天', '冬天', '春天'] : ['Summer', 'Autumn', 'Winter', 'Spring'],
+      touch ? ['Summer', '秋天', '冬天', '春天'] : ['Summer', 'Autumn', 'Winter', 'Spring'],
       'The seasons follow the fruit, aging leaves, frost and spring rain',
     );
-    assert.deepEqual(trail.slice(trail.indexOf('fed')), [
-      'fed',
+    assert.deepEqual(trail.slice(trail.indexOf('eating')), [
+      'eating',
       'crossing',
       'dry',
       'senescing',
@@ -309,12 +310,19 @@ async function play(engine, touch) {
     }
     await replayFromSeed();
 
-    // Older comparison links must open the same game, even when reached directly.
+    // Previously shared chapter links on the homepage open the whole life cycle.
+    for (const chapter of ['wall', 'season']) {
+      await page.goto(origin + '/?experiment=' + chapter + '#over-the-wall', { waitUntil: 'domcontentloaded' });
+      await frame.scrollIntoViewIfNeeded();
+      await game.locator('#experiment[data-phase="seed"] #board').waitFor();
+      assert.ok(await el('garden').isHidden());
+    }
+    // Standalone and explicit chapter previews still work.
     const direct = new URL(await frame.getAttribute('src'), origin);
     direct.searchParams.set('experiment', 'wall');
     direct.searchParams.set('board', touch ? 'white' : 'chalk');
     const oldStyle = touch ? 'chalk' : 'marker';
-    await page.goto(origin + '/?experiment=wall&board=' + oldStyle + '#over-the-wall', {
+    await page.goto(origin + '/?preview=wall&board=' + oldStyle + '#over-the-wall', {
       waitUntil: 'domcontentloaded',
     });
     await frame.scrollIntoViewIfNeeded();
@@ -324,9 +332,9 @@ async function play(engine, touch) {
     await page.locator('#bird').waitFor();
     await checkSurface(page);
     if (touch) {
-      await page.goto(origin + '/?experiment=season#over-the-wall', { waitUntil: 'domcontentloaded' });
+      await page.goto(origin + '/?preview=season#over-the-wall', { waitUntil: 'domcontentloaded' });
       await frame.scrollIntoViewIfNeeded();
-      await game.locator('#garden[data-stage="fed"]').waitFor();
+      await game.locator('#garden[data-stage="crossing"]').waitFor();
       await checkDiagram(game, 'en', seasonTimeout);
       await replayFromSeed();
       await page.goto(origin + '/?ending=1#over-the-wall', { waitUntil: 'domcontentloaded' });

@@ -7,13 +7,13 @@
   <meta name="robots" content="noindex">
   <title>The Life of a Tomato · The Understory</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="garden.css?v=8">
+  <link rel="stylesheet" href="garden.css?v=11">
   <script defer src="garden-sounds.js"></script>
   <script defer src="garden-art.js?v=8"></script>
   <script defer src="garden-recap.js?v=5"></script>
-  <script defer src="zh.js?v=7"></script>
+  <script defer src="zh.js?v=11"></script>
   <script defer src="garden-layout.js"></script>
-  <script defer src="game.js?v=8"></script>
+  <script defer src="game.js?v=11"></script>
   <script defer src="germination.js?v=3"></script>
   <script defer src="senses-art.js"></script>
   <script defer src="fruit.js"></script>
@@ -106,7 +106,7 @@
       <button id="sound" aria-label="Turn sound on" aria-pressed="false" title="Turn sound on" class="circle">
         <svg viewBox="0 0 24 24"><use href="#speaker"/><path class="off" d="m16 10 5 5m0-5-5 5"/><path class="on" d="M16 8q3 4 0 8m3-11q5 7 0 14"/></svg>
       </button>
-      <span id="wallPace" class="pace" role="status"></span>
+      <span id="wallPace" class="pace" role="status"><span>Play or watch</span><i class="ink" aria-hidden="true"></i></span>
       <button id="again" aria-label="Start over" title="Start over" class="circle"><svg><use href="#repeat"/></svg></button>
     </nav>
   </header>
@@ -127,6 +127,10 @@
   <div id="description" class="sr-only" role="status"></div>
   <footer>
     <button id="notes"><svg><use href="#book"/></svg><span>Field notes</span></button>
+    <button id="wallPause" type="button" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause" d="M8 4v16M16 4v16"/><path class="resume" d="M6 4L19 12 6 20Z"/></svg>
+      <span>Pause</span>
+    </button>
     <button id="redraw" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15 15 3q2-2 6 4L9 19Zm0 0-1 5 7-1m5-15 6 5M3 22h18"/></svg><span>Redraw</span></button>
     <button id="hint"><svg><use href="#bulb"/></svg><span>Hint</span></button>
   </footer>

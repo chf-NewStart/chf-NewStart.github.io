@@ -31,7 +31,11 @@ window.startWall = function startWall(options) {
     progress = 0;
   let message = '',
     blinkUntil = 0,
-    visible = true;
+    visible = false,
+    paused = false,
+    remaining = 0;
+  const decisionTime = { start: 4, visit: 3.5, fallen: 4 };
+  const cueTime = 0.8;
   const { locations } = GardenLayout;
   const play = (name) => sounds.play(name);
   // The game follows the parent site's language, even partway through a turn.
@@ -40,9 +44,41 @@ window.startWall = function startWall(options) {
   const fruitNote = window.FruitNote.setup(tr, () => visible && !document.hidden);
   function showPace() {
     const cue = $('wallPace');
-    const turn = ['start', 'fallen', 'visit'].includes(M.stage);
-    cue.dataset.state = turn ? 'turn' : 'watch';
-    cue.textContent = turn ? (zh ? '轮到你了' : 'Your turn') : zh ? '看一看' : 'Watch';
+    const state = paused ? 'paused' : !remaining ? 'watch' : remaining <= cueTime ? 'resume' : 'play';
+    const label = { paused: 'Paused', watch: 'Watch', resume: 'Resuming…', play: 'Play or watch' }[state];
+    if (cue.dataset.state !== state) cue.dataset.state = state;
+    if (cue.firstElementChild.textContent !== tr(label)) cue.firstElementChild.textContent = tr(label);
+    if (state === 'resume') cue.lastElementChild.style.setProperty('--progress', 1 - remaining / cueTime);
+  }
+  function pauseLabel() {
+    const button = $('wallPause');
+    button.setAttribute('aria-pressed', String(paused));
+    button.querySelector('span').textContent = tr(paused ? 'Resume' : 'Pause');
+  }
+  function setPaused(value) {
+    if (value) cancelHold();
+    paused = value;
+    $('things').inert = $('choice').inert = paused;
+    if (paused) sounds.reset();
+    pauseLabel();
+    showPace();
+  }
+  function restartIdleTimer() {
+    if (!remaining || paused) return;
+    const resuming = remaining <= cueTime;
+    remaining = decisionTime[M.stage];
+    if (resuming) showPace();
+  }
+  // Use the animation clock so time in field notes or off screen never
+  // spends the visitor's turn. Take the same path as a tap on the board.
+  function advanceIfIdle(dt) {
+    if (!remaining || drag || action || garden.matches(':active')) return;
+    remaining = max(0, remaining - dt);
+    if (remaining > cueTime) return;
+    if (remaining) return showPace();
+    if (M.stage === 'start') drop(M.fruits[2]);
+    else if (M.stage === 'fallen') visit(M.meal);
+    else if (M.stage === 'visit') eat();
   }
   const seasons = {
     eating: 'Summer',
@@ -98,6 +134,7 @@ window.startWall = function startWall(options) {
     $('shoo').textContent = tr('Shoo it away');
     for (const el of targets.values()) el.setAttribute('aria-label', tr(el.dataset.label));
     soundLabel();
+    pauseLabel();
     showPace();
     headline();
     say(message);
@@ -141,6 +178,7 @@ window.startWall = function startWall(options) {
   }
   function step(stage) {
     M.stage = garden.dataset.stage = stage;
+    remaining = decisionTime[stage] || 0;
     showPace();
     hintIndex = 0;
     // Sharing the fruit is the final decision. Keep automatic scenes free
@@ -149,7 +187,7 @@ window.startWall = function startWall(options) {
     $('goal').hidden = $('things').hidden = $('destination').hidden = watching;
     $('pencil').hidden = stage !== 'start';
     $('hint').hidden = watching && progress < 3;
-    $('again').hidden = progress === 3;
+    $('again').hidden = $('wallPause').hidden = progress === 3;
     if (watching !== garden.classList.contains('watching')) {
       garden.classList.toggle('watching', watching);
       if (watching) $('goal').after($('caption'));
@@ -293,6 +331,7 @@ window.startWall = function startWall(options) {
     };
     M.fruits.forEach(locate);
     whereBird();
+    if (paused) setPaused(false);
     step('start');
     $('hint').querySelector('use').setAttribute('href', '#bulb');
     say('');
@@ -826,6 +865,11 @@ window.startWall = function startWall(options) {
     render();
   }
   function setup() {
+    for (const event of ['pointerdown', 'click', 'focusin', 'keydown'])
+      garden.addEventListener(event, restartIdleTimer, true);
+    garden.addEventListener('pointermove', (e) => {
+      if (e.movementX || e.movementY) restartIdleTimer();
+    });
     make('vine', 'Shake the tomato plant', touchPlant);
     make('wall', 'Inspect the garden wall', wallTap);
     make('patch', 'Inspect the soil across the wall', touchTarget);
@@ -851,6 +895,7 @@ window.startWall = function startWall(options) {
       if (!drag) eat();
     };
     $('again').onclick = reset;
+    $('wallPause').onclick = () => setPaused(!paused);
     $('redraw').onclick = redraw;
     $('hint').onclick = hint;
     $('notes').onclick = openNotes;
@@ -925,6 +970,7 @@ window.startWall = function startWall(options) {
     if (
       (ms - last < 1000 / 45 && !action && !drag) ||
       (M.stage === 'recap' && !action) ||
+      paused ||
       notes.open ||
       document.hidden ||
       !visible
@@ -934,6 +980,7 @@ window.startWall = function startWall(options) {
     }
     last = ms;
     clock += dt;
+    advanceIfIdle(dt);
     const need = action || drag || shaking || M.sunPulse || M.fx.length || M.b.chirp;
     if (!reduced.matches || need) {
       if (action) {
@@ -1043,12 +1090,12 @@ window.startWall = function startWall(options) {
   }
   const translation = new MutationObserver(language);
   const viewport = new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting;
+    visible = entry.intersectionRatio >= 0.35;
     if (!visible) {
       sounds.reset();
       cancelHold();
     }
-  });
+  }, { threshold: [0, 0.35] });
   const resize = new ResizeObserver(() => {
     if (garden.clientWidth !== L.W || garden.clientHeight !== L.H) layout();
   });

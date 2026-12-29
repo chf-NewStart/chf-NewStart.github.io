@@ -862,17 +862,18 @@ header {
   transform: translate(-50%, -50%);
   cursor: grabbing;
 }
-#autoplay[aria-pressed='false'] .resume,
-#autoplay[aria-pressed='true'] .pause {
+:is(#autoplay, #wallPause)[aria-pressed='false'] .resume,
+:is(#autoplay, #wallPause)[aria-pressed='true'] .pause {
   display: none;
 }
-#autoplay .pause {
+:is(#autoplay, #wallPause) .pause {
   stroke-width: 3.5;
 }
-#autoplay {
+#autoplay,
+#wallPause {
   color: var(--soft);
 }
-#pace .ink {
+.pace .ink {
   position: absolute;
   left: 0;
   right: 0;
@@ -883,7 +884,7 @@ header {
   transform-origin: left;
   transform: scaleX(var(--progress, 0));
 }
-#pace:not([data-state='resume']) .ink {
+.pace:not([data-state='resume']) .ink {
   visibility: hidden;
 }
 #soil:focus-visible {

@@ -121,7 +121,13 @@ async function growFromSeed() {
       });
     }, fruit);
     await page.clock.pauseAt(start + 60_000);
-    await page.clock.runFor(85_000);
+    // Stop at the handoff. Running far past it can now skip the bird entirely.
+    async function advanceTo(selector, limit, step = 200) {
+      const target = game.locator(selector);
+      for (let t = 0; t < limit && !(await target.isVisible()); t += step) await page.clock.runFor(step);
+      assert.ok(await target.isVisible(), 'Autoplay reaches ' + selector);
+    }
+    await advanceTo('#garden[data-stage="start"]', 85_000, 1000);
     const { phases, senses, headings, earlyControls, ink } = await page.evaluate(() => window.growthLog);
     assert.equal(headings.seed, 'The Life of a Tomato');
     assert.equal(headings.vine, 'Summer');
@@ -154,25 +160,28 @@ async function growFromSeed() {
     assert.ok(await game.locator('#tomato0').isEnabled());
     assert.ok(await game.locator('#experiment').isHidden());
 
-    // The first decision belongs to the player. Waiting well beyond the
-    // growth timer must never drop a fruit or summon the bird.
+    // Watching from seed to flight takes no input. Both choices stay
+    // available for a few seconds before the game continues on its own.
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.clock.runFor(20_000);
+    const stage = () => game.locator('#garden').getAttribute('data-stage');
+    const press = (id) => game.locator('#' + id).evaluate((el) => el.click());
+    const resuming = '#wallPace[data-state="resume"]';
     assert.equal(await game.locator('#bird').getAttribute('aria-label'), 'Call the bird');
     assert.match(await game.locator('#tomato0').getAttribute('aria-label'), /Drop ripe tomato/);
     assert.ok(await game.locator('#choice').isHidden());
     assert.equal(await game.locator('#caption').textContent(), '');
-    assert.equal(await game.locator('#wallPace').textContent(), 'Your turn');
-    const press = (id) => game.locator('#' + id).evaluate((el) => el.click());
-    await press('tomato0');
-    await page.clock.runFor(500);
-    assert.ok(await game.locator('#choice').isVisible(), 'The bird flies to the dropped tomato automatically');
-    await page.clock.runFor(8_000);
-    assert.ok(await game.locator('#choice').isVisible(), 'The bird never decides for you');
-    await press('feed');
-    await page.clock.runFor(500);
-    const stage = () => game.locator('#garden').getAttribute('data-stage');
-    assert.equal(await stage(), 'crossing', 'The bird takes off immediately after its peck');
+    assert.equal(await game.locator('#wallPace').textContent(), 'Play or watch');
+    await page.clock.runFor(2000);
+    assert.equal(await stage(), 'start');
+    await advanceTo(resuming, 2000);
+    await advanceTo('#choice', 1600);
+    assert.equal(await stage(), 'visit');
+    await page.clock.runFor(2200);
+    assert.ok(await game.locator('#feed').isVisible());
+    assert.ok(await game.locator('#shoo').isVisible());
+    await advanceTo(resuming, 1200);
+    await advanceTo('#garden[data-stage="crossing"]', 1400);
+    assert.equal(await game.locator('#wallPace').getAttribute('data-state'), 'watch');
     await press('notes');
     await page.clock.runFor(5_000);
     assert.ok(await game.locator('#journal[open]').isVisible());
@@ -180,6 +189,28 @@ async function growFromSeed() {
     await press('return');
     await page.clock.runFor(3_000);
     assert.notEqual(await stage(), 'crossing', 'Closing the note lets the bird finish flying without another tap');
+
+    // Take over during the cue, read a note, then send the bird away.
+    await press('again');
+    await advanceTo(resuming, 4000);
+    await press('hint');
+    await page.clock.runFor(1500);
+    assert.equal(await stage(), 'start', 'A hint gives the visitor time to try it');
+    await press('notes');
+    await page.clock.runFor(5000);
+    assert.equal(await stage(), 'start', 'Reading field notes suspends the idle timer');
+    await press('return');
+    await press('tomato0');
+    await advanceTo('#choice', 800);
+    await advanceTo(resuming, 3400);
+    await press('shoo');
+    await page.clock.runFor(2000);
+    assert.equal(await stage(), 'fallen', 'Shooing the bird overrides automatic sharing');
+    await advanceTo('#choice', 3200);
+    assert.match(await game.locator('#tomato0').getAttribute('aria-label'), /Let the bird eat/);
+    await press('feed');
+    await page.clock.runFor(500);
+    assert.equal(await stage(), 'crossing', 'Explicit sharing skips the wait');
     await page.emulateMedia({ reducedMotion: 'no-preference' });
 
     // A separate visit can hold a stage indefinitely and resume it.

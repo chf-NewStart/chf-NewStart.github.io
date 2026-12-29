@@ -138,13 +138,14 @@ window.GardenArt = (() => {
     );
     back();
   }
-  function masonry() {
-    const { B, Y, top, wall } = L;
+  function masonry(top = L.top) {
+    const { B, Y, wall } = L;
     const r = seeded(75),
       h = Y - top;
     move(B, top, wall / 100);
     const span = (h * 100) / wall;
-    const rows = Math.round((span - 20) / 35);
+    // Keep the same bricks throughout the spring pullback.
+    const rows = Math.round((((Y - L.top) * 100) / wall - 20) / 35);
     const brick = (span - 20) / rows;
     g.lineJoin = 'round';
     const sides =
@@ -693,14 +694,21 @@ window.GardenArt = (() => {
   }
   // Show a little more of the shared soil once the canopy has fallen.
   function soilView(decay) {
-    const { W, H, Y, T, B, top, tall } = L;
+    const { W, H, Y, T, B, top, tall, wall, skyTop } = L;
     const clearance = top - (tall ? H * 0.28 + 8 : H * 0.23 + 10);
-    const lift = max(0, min(H * 0.145, clearance)) * between(decay, 0, 0.8);
-    if (lift) {
+    const pullback = between(decay, 0, 0.8);
+    const finalLift = max(0, min(H * 0.145, clearance));
+    const lift = finalLift * pullback;
+    // The sun's longest rays reach 1.3 radii. Fit them above the wall
+    // without pushing the roots off the bottom of a short screen.
+    const radius = min(W * 0.057, H * 0.045);
+    const room = skyTop + finalLift + 2 * (1.3 * radius + 6);
+    const cap = mix(top, min(Y - wall, max(top, room)), pullback);
+    if (lift || cap > top) {
       surface();
       g.translate(0, -lift);
       ground(false);
-      masonry();
+      masonry(cap);
     }
     const depth = max(26, min(H * 0.17, H - Y + lift - 53));
     const nib = min(1.65, max(0.82, depth / 94));
@@ -723,7 +731,7 @@ window.GardenArt = (() => {
       back();
     }
     back();
-    return { depth, reach: min((T - B) * 0.62, depth * 1.18), nib };
+    return { depth, reach: min((T - B) * 0.62, depth * 1.18), nib, radius, sunY: (skyTop + lift + cap) / 2 };
   }
   function compost(decay) {
     const { X, Y, S } = L;
@@ -886,7 +894,7 @@ window.GardenArt = (() => {
   }
 
   function frame(canvas, M, t) {
-    const { d, X, Y, S, height, T, flagH, sunX, sunY, sunR } = L;
+    const { d, W, X, Y, S, height, sunX, sunY, sunR } = L;
     context(canvas, d);
     const { b, fruits, seedAt, stage, wilt, decay } = M;
     const soil = decay ? soilView(decay) : null;
@@ -898,7 +906,7 @@ window.GardenArt = (() => {
     }
     if (M.growth > 0.3) {
       const rise = between(M.growth, 0.3, 1);
-      sun(T, Y - flagH * (1.16 + 0.43 * rise), min(sunR, flagH * 0.28) * rise, 0, t);
+      sun(W / 2, soil.sunY, soil.radius * rise, 0, t);
     }
     flurry(wilt, false);
     const shift = M.sway * S;

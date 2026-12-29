@@ -215,7 +215,10 @@ window.startWall = function startWall(options) {
       if (M.seedAt && !M.b.flying) placeSeed();
     }
     art.print($('land'), L);
-    if (M?.stage === 'recap' && M.time < ending.wipeTime) art.frame($('life'), M, clock);
+    if (M?.stage === 'recap' && M.time < ending.wipeTime) {
+      measureSky();
+      art.frame($('life'), M, clock);
+    }
     if (M) render();
   }
   function locate(f) {
@@ -867,6 +870,15 @@ window.startWall = function startWall(options) {
   function onKeyDown(e) {
     if (e.key === 'Escape') cancelHold();
   }
+  function measureSky() {
+    L.skyTop = heading.offsetTop + heading.offsetHeight;
+    if (M.decay && L.tall) {
+      // Leave room for a wrapped spring caption even during the shorter lines.
+      const caption = $('caption');
+      const lines = 2 * parseFloat(getComputedStyle(caption).lineHeight);
+      L.skyTop += max(0, Math.round(lines) - caption.offsetHeight);
+    }
+  }
   function render() {
     if (M.stage === 'recap') {
       const bounds = ending.draw(recap, L, M.time, tr);
@@ -878,7 +890,7 @@ window.startWall = function startWall(options) {
     }
     const { X, Y, B, T, top, S, height, wall, patch, sunX, sunY, sunR, flagH } = L;
     const { stage, b } = M;
-    if (stage === 'rain') L.skyTop = heading.offsetTop + heading.offsetHeight;
+    if (stage === 'rain' || M.decay) measureSky();
     art.frame($('life'), M, reduced.matches ? 2 : clock);
     if ($('things').hidden) return;
     const hideLabel = stage !== 'start' || !!drag;

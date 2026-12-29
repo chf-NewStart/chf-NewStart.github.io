@@ -102,9 +102,9 @@ async function play(engine, touch) {
       else await playAgain.press('Enter');
       // Wait for the live seed scene, not just the disappearance of the recap.
       await scope.locator('#experiment[data-phase="seed"] #title')
-        .filter({ hasText: language === 'zh' ? '春天' : 'Spring' })
+        .filter({ hasText: language === 'zh' ? '一株番茄的一生' : 'The Life of a Tomato' })
         .waitFor();
-      assert.match(await scope.locator('#prompt').textContent(), language === 'zh' ? /番茄种子/ : /tomato seed/i);
+      assert.match(await scope.locator('#prompt').textContent(), language === 'zh' ? /春雨.*根/ : /Spring rain.*root/);
       assert.ok(await scope.locator('#garden').isHidden(), 'Replay leaves the bird chapter');
       assert.ok(await scope.locator('#recap').isHidden());
       assert.ok(await scope.locator('#inspectFruit').isHidden());
@@ -160,18 +160,19 @@ async function play(engine, touch) {
         for (const change of changes) window.seasons.push(change.oldValue);
         window.headings[garden.dataset.stage] = garden.querySelector('#title').textContent;
         if (garden.dataset.stage !== 'won') return;
-        // Sample the stems and leaves before the wipe. In both viewports this
-        // strip clears the grass, the masonry, and the sun above the far seed.
+        // Before the wipe, sample the stems and the sky above the wall.
         const canvas = garden.querySelector('#life');
         const { width: w, height: h } = canvas;
-        window.shoots = [0.06, 0.72].map((x) => {
-          const { data } = canvas.getContext('2d').getImageData(w * x, h * 0.54, w * 0.2, h * 0.08);
+        function whiteInk(x, y, width, height) {
+          const { data } = canvas.getContext('2d').getImageData(w * x, h * y, w * width, h * height);
           let ink = 0;
           for (let i = 0; i < data.length; i += 4) {
             if (data[i] > 185 && data[i + 1] > 185 && data[i + 2] > 185 && data[i + 3] > 180) ink++;
           }
           return ink;
-        });
+        }
+        window.shoots = [0.06, 0.72].map((x) => whiteInk(x, 0.54, 0.2, 0.08));
+        window.sunInk = whiteInk(0.47, 0.2, 0.06, 0.18);
       });
       stages.observe(garden, { attributeFilter: ['data-stage'], attributeOldValue: true });
     });
@@ -209,10 +210,11 @@ async function play(engine, touch) {
       assert.equal(cloud, false, 'The sky above the wall is clear of cloud outlines');
     }
     await game.locator('#garden[data-stage="recap"]').waitFor({ timeout: seasonTimeout });
-    const { trail, headings, shoots } = await el('garden').evaluate((garden) => ({
+    const { trail, headings, shoots, sunInk } = await el('garden').evaluate((garden) => ({
       trail: [...window.seasons, garden.dataset.stage],
       headings: window.headings,
       shoots: window.shoots,
+      sunInk: window.sunInk,
     }));
     assert.deepEqual(
       [headings.crossing, headings.senescing, headings.withering, headings.rain],
@@ -234,6 +236,7 @@ async function play(engine, touch) {
     ]);
     assert.ok(shoots[0] > 40, 'A fallen tomato leaves a seedling beside the parent plant');
     assert.ok(shoots[1] > 40, 'The bird-carried seed sprouts across the wall');
+    assert.ok(sunInk > 40, 'One spring sun shines high between the seedlings');
     const win = touch ? '墙的两边都长出了幼苗。' : 'New plants grow on both sides of the wall.';
     assert.equal(await el('caption').textContent(), win);
     const complete = game.locator('#recap[data-complete="true"]');

@@ -227,7 +227,14 @@ h1 {
 #title {
   -webkit-text-stroke: 0.018em var(--ink);
 }
-[data-phase='seed'] .heading #title::after,
+[data-phase='seed'] .heading {
+  opacity: var(--seed-ink, 1);
+}
+[data-phase='seed'] #title::after {
+  background: var(--red);
+  transform-origin: left;
+  transform: rotate(0.65deg) scaleX(var(--seed-line, 1));
+}
 [data-season='Spring'] #title::after {
   background: #a6d880;
 }

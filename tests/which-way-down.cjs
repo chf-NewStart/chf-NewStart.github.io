@@ -123,7 +123,7 @@ async function growFromSeed() {
     await page.clock.pauseAt(start + 60_000);
     await page.clock.runFor(85_000);
     const { phases, senses, headings, earlyControls, ink } = await page.evaluate(() => window.growthLog);
-    assert.equal(headings.seed, 'Spring');
+    assert.equal(headings.seed, 'The Life of a Tomato');
     assert.equal(headings.vine, 'Summer');
     assert.equal(headings.returning, 'Summer');
     assert.deepEqual(

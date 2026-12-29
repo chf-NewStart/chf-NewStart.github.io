@@ -117,6 +117,26 @@ window.RootDrawing = (() => {
   function sprout(t = 1) {
     Germination.draw(t, { ctx, pen, fill, move, back, stroke, red, ink });
   }
+  // Each row has a resting pose, an anticipation and a cheer. The opening
+  // still works if the little spectators haven't finished loading.
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const spectators = new Image();
+  spectators.src = 'spectators.webp';
+  function watchSeed(t, pair) {
+    if (!spectators.complete || !spectators.naturalWidth || t >= 0.98) return;
+    for (let side = 0; side < 2; side++) {
+      const row = 2 * pair + side;
+      const beat = t - 0.45 - side * 0.08;
+      const jump = reduced.matches ? 0 : clamp(beat / 0.19);
+      const height = 4 * jump * (1 - jump) * (side ? 7 : 5);
+      const pose = beat < -0.06 ? 0 : beat < 0 ? 1 : 2;
+      move(side ? 46 : -49, -51 - height);
+      ctx.globalAlpha = 1 - between(t, 0.83, 0.98);
+      ctx.scale(side ? -1 : 1, 1);
+      ctx.drawImage(spectators, pose * 160, row * 128, 160, 128, -20, -30, 40, 32);
+      back();
+    }
+  }
   // Angles increase clockwise from down. Integrate successive short
   // segments so the old path remains fixed when the tip adds length.
   function growingRoot(turn, f, follow) {
@@ -478,6 +498,7 @@ window.RootDrawing = (() => {
     move(0, 0, rotation, k);
     soil(state.lift);
     sprout(state.germination);
+    if (phase === 'seed') watchSeed(state.germination, state.pair);
     const tip = growingRoot(bend, growth, between(state.lift, 0.53, 0.95));
     const open = between(state.lift, 0.55, 0.94);
     if (open) shoot(state.reach, state.sun, open);

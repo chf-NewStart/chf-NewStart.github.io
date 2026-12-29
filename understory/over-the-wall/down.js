@@ -89,10 +89,9 @@
     'Start over': '重新开始',
     'Use tilt': '用手机倾斜',
     'Tilt on': '感应已开',
-    'A tomato seed': '一粒番茄种子',
-    Spring: '春天',
+    'The Life of a Tomato': '一株番茄的一生',
     Summer: '夏天',
-    'A tomato seed soaks up rain. The root comes first.': '番茄种子吸足了雨水，最先长出的是根。',
+    'Spring rain. The root comes first.': '春雨过后，最先长出的是根。',
     'This tomato is ready to pick.': '这颗番茄可以摘了。',
     'New leaves unfold.': '新叶展开了。',
     'Can you spot the flowers?': '找到花了吗？',
@@ -259,7 +258,7 @@
     const question = fruit
       ? fruit[0]
       : stage === 'seed'
-        ? 'A tomato seed'
+        ? 'The Life of a Tomato'
         : stage === 'vine' || stage === 'returning'
           ? 'Summer'
           : shoot
@@ -269,8 +268,7 @@
             : 'Where will it grow?';
     document.title = tr(question);
     if (window.frameElement) window.frameElement.title = document.title;
-    $('title').textContent =
-      stage === 'seed' ? tr('Spring') : end ? tr(lit ? 'Phototropism' : 'Gravitropism') : document.title;
+    $('title').textContent = end ? tr(lit ? 'Phototropism' : 'Gravitropism') : document.title;
     $('name').textContent = tr(lit ? 'Phototropism' : 'Gravitropism');
     $('detailText').textContent = tr(
       lit
@@ -527,6 +525,13 @@
     // Show a few small turns for spectators. Any input takes over this clock.
     hold(2.4, () => turnSoil(1, 4));
   }
+  let nextPair = 0;
+  function seedFrame(t) {
+    // Rain, underline and spectators all pause with the seed.
+    state.germination = reduced.matches ? Math.floor(t * 3) / 3 : (t - 0.16) / 0.84;
+    lab.style.setProperty('--seed-line', reduced.matches ? 1 : smooth(limit(t / 0.2)));
+    lab.style.setProperty('--seed-ink', reduced.matches ? 1 : 1 - smooth(limit((t - 0.88) / 0.12)));
+  }
   function reset(start = 'seed') {
     cancel();
     lab.classList.remove('erasing');
@@ -565,18 +570,13 @@
       return explore();
     }
     // Let the first shower reach the seed before the root starts growing.
-    state.germination = reduced.matches ? 0 : -0.16 / 0.84;
+    state.pair = nextPair;
+    nextPair = 1 - nextPair;
+    seedFrame(0);
     phase('seed');
-    say('A tomato seed soaks up rain. The root comes first.');
+    say('Spring rain. The root comes first.');
     layout();
-    run(
-      2.65,
-      (t) => {
-        state.germination = reduced.matches ? Math.floor(t * 3) / 3 : (t - 0.16) / 0.84;
-      },
-      ready,
-      false,
-    );
+    run(2.65, seedFrame, ready, false);
   }
   // Freeze a stable reading for the time-lapse, then level the drawing
   // for reading without changing the angle between the seed and the root.

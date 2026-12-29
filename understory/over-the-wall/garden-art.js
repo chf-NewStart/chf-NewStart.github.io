@@ -508,15 +508,39 @@ window.GardenArt = (() => {
     back();
     back();
   }
-  function cloud(c) {
-    move(c.x, c.y, c.s);
-    const outline =
-      'M-54 10C-81 7 -71 -26 -48 -19Q-40 -36 -22 -28C-10 -61 36 -50 35 -21Q56 -26 59 -8Q77 -5 65 10Q22 17 -54 10Z';
-    shape(outline, paper);
-    line(outline, 3.8);
-    line('M-55 4l9 -10m2 9 8 -9m0 10 4 -5M3 -39Q15 -40 22 -32', 2.1);
-    for (let j = -2; j <= 2; j++) dash(j * 19, 23, j * 19 - 6, 35 + (j % 2) * 4, 3.2);
-    back();
+  // One shower across the garden. Fade in below the caption and stop
+  // each drop at the first surface it reaches, including the wall cap.
+  function shower(time) {
+    const { W, Y, B, wall, top, skyTop, U } = L;
+    const ceiling = skyTop + 8;
+    const height = Y - ceiling;
+    const slope = min(0.085, (W * 0.05) / height);
+    const count = Math.round(min(360, W * 0.46));
+    const rand = seeded(524);
+    const water = '#a1d5f3';
+    for (let i = 0; i < count; i++) {
+      const start = ((i + rand()) / count) * 0.67;
+      const t = (time - start) / (0.24 + rand() * 0.09);
+      const x = W * (0.065 + 0.915 * rand());
+      if (t <= 0 || t >= 1) continue;
+      const onWall = abs(x - slope * (top - ceiling) - B) < wall * 0.48;
+      const hit = onWall ? top : Y;
+      const landing = (0.86 * (hit - ceiling)) / height;
+      const size = (0.9 + 0.77 * U) * (1 + 0.22 * sin(i));
+      if (t < landing) {
+        const head = (height * t) / 0.86;
+        const tail = max(0, head - height * 0.044);
+        const opacity = 0.84 * between(t, 0, 0.13);
+        dash(x - slope * tail, ceiling + tail, x - slope * head, ceiling + head, size, water, opacity);
+      } else if (t < landing + 0.14) {
+        const splash = (t - landing) / 0.14;
+        const at = x - slope * (hit - ceiling);
+        for (const side of [-1, 1]) {
+          const dx = side * (1 + 2 * splash) * size;
+          dash(at + dx, hit - splash * 4, at + 1.6 * dx, hit - splash * 7, size, water, 1 - splash);
+        }
+      }
+    }
   }
   function shoot(x, y, f, h) {
     if (!f) return;
@@ -886,13 +910,12 @@ window.GardenArt = (() => {
     }
     const coat = emerge * (1 - between(sprout, 0.15, 0.36));
     if (coat) seed(x, Y - 3, min(20, max(9, U * 11)) * coat, 0.3, ink, red);
-    return x;
   }
 
   function frame(canvas, M, t) {
     const { d, X, Y, S, height, T, flagH, sunX, sunY, sunR } = L;
     context(canvas, d);
-    const { b, fruits, seedAt, cloudAt, stage, wilt, decay } = M;
+    const { b, fruits, seedAt, stage, wilt, decay } = M;
     const soil = decay ? soilView(decay) : null;
     if (M.sunset < 1) {
       g.save();
@@ -936,7 +959,7 @@ window.GardenArt = (() => {
         else fruit(f.x, f.y, f.r, f.a, f.green, f.kind === 'ground');
       }
     }
-    const nearby = cloudAt || decay ? localSeed(M, soil) : null;
+    if (decay) localSeed(M, soil);
     if (seedAt) seed(seedAt.x, seedAt.y, seedAt.r, seedAt.angle, ink, red);
     if (b.visible) bird(b.x, b.y, b.scale, b.dir, t, b.flying, b.peck, b.fed, b.chirp);
     if (M.growth) {
@@ -945,30 +968,11 @@ window.GardenArt = (() => {
     }
     if (soil) nutrients(M, soil);
     if (stage === 'fed') loupe(b, M.reveal);
-    const rain = '#a1d5f3';
-    if (cloudAt) {
-      cloud(cloudAt);
-      if (nearby != null) {
-        // The same shower wets both patches. Keep the smaller cloud
-        // clear of the wall even when a tomato landed against it.
-        const half = cloudAt.s * 61;
-        const x = max(half, min(nearby, L.B - L.wall * 0.55 - half));
-        move(x, Y, -0.82, 0, 0.91);
-        g.translate(-T, -Y);
-        cloud(cloudAt);
-        for (const p of M.fx) {
-          if (p.color === '#33758d') particle(p, rain);
-        }
-        back();
-      }
-    }
+    if (stage === 'rain') shower(M.rain);
     for (const p of M.fx) {
-      const c = p.color === '#33758d' ? rain : p.color === '#e86825' || p.color === '#f1713b' ? red : ink;
-      particle(p, c);
+      const c = p.color === '#e86825' || p.color === '#f1713b' ? red : ink;
+      dash(p.x, p.y, p.x + p.vx * 0.021, p.y + p.vy * 0.021, max(1.25, p.size), c, min(1, p.life * 4));
     }
-  }
-  function particle(p, color) {
-    dash(p.x, p.y, p.x + p.vx * 0.021, p.y + p.vy * 0.021, max(1.25, p.size), color, min(1, p.life * 4));
   }
   function diagram(canvas, progress, aging) {
     context(canvas, 2);

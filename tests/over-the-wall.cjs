@@ -186,7 +186,27 @@ async function play(engine, touch) {
     assert.equal(await el('garden').getAttribute('data-stage'), 'fed');
     assert.equal(await el('wallPace').getAttribute('data-state'), 'watch');
     await act('return');
-    // Sharing is the last decision. No taps on the bird, cloud or soil.
+    // Sharing is the last decision. The spring shower runs on its own.
+    if (touch) {
+      // Reduced motion holds one frame. Sample above the wall and then
+      // down to just above the soil in the portrait phone layout.
+      const rain = game.locator('#garden[data-stage="rain"] #life');
+      await rain.waitFor({ timeout: seasonTimeout });
+      const { wet, cloud } = await rain.evaluate((canvas) => {
+        const { width: w, height: h } = canvas;
+        const { data } = canvas.getContext('2d').getImageData(0, 0, w, h * 0.73);
+        const wet = [false, false, false];
+        let cloud = false;
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i + 3] < 100) continue;
+          if (data[i + 2] - data[i] > 55) wet[Math.floor(((i / 4) % w) * 3 / w)] = true;
+          if (i / 4 < w * h * 0.42 && data[i] > 215 && data[i + 2] > 215) cloud = true;
+        }
+        return { wet, cloud };
+      });
+      assert.deepEqual(wet, [true, true, true], 'Rain reaches all three thirds of the garden');
+      assert.equal(cloud, false, 'The sky above the wall is clear of cloud outlines');
+    }
     await game.locator('#garden[data-stage="recap"]').waitFor({ timeout: seasonTimeout });
     const { trail, headings, shoots } = await el('garden').evaluate((garden) => ({
       trail: [...window.seasons, garden.dataset.stage],

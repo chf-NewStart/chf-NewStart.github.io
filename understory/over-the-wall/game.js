@@ -3,6 +3,7 @@ window.startWall = function startWall(options) {
   const { soundMuted, endingPreview, arriving, seasonPreview, playAgain } = options;
   const $ = (id) => document.getElementById(id);
   const garden = $('garden'),
+    heading = garden.querySelector('.heading'),
     notes = $('journal'),
     art = window.GardenArt,
     sounds = window.gardenSounds;
@@ -212,7 +213,7 @@ window.startWall = function startWall(options) {
       M.b.scale = U * (tall ? 1.03 : 0.97);
       M.fx = [];
       if (M.b.visible && !M.b.flying) whereBird();
-      if (M.seedAt && !M.b.flying) setWeather();
+      if (M.seedAt && !M.b.flying) placeSeed();
     }
     art.print($('land'), L);
     if (M?.stage === 'recap' && M.time < ending.wipeTime) art.frame($('life'), M, clock);
@@ -275,7 +276,7 @@ window.startWall = function startWall(options) {
       decay: 0,
       uptake: 0,
       seedAt: null,
-      cloudAt: null,
+      rain: 0,
       fx: [],
       meal: null,
       fruits: GardenLayout.crop(L),
@@ -462,15 +463,13 @@ window.startWall = function startWall(options) {
     chirp();
     say('The bird tilts its head. It’s watching the red fruit.');
   }
-  function setWeather() {
+  function placeSeed() {
     M.seedAt = {
       x: L.T,
       y: L.Y - L.patch * 0.22 + 5 * M.thaw,
       r: clamp(L.U * 12, 10, 24),
       angle: -0.27,
     };
-    if (M.stage === 'rain')
-      M.cloudAt = { x: L.T - 0.01 * L.W, y: L.top + L.U * 6, s: min(L.W * 0.0018, L.H * 0.0015) };
   }
   function cross() {
     step('crossing');
@@ -513,7 +512,7 @@ window.startWall = function startWall(options) {
         M.b.fed = false;
         progress = 2;
         step('dry');
-        setWeather();
+        placeSeed();
         play('tap');
         puff(L.T, L.Y - 6, '#92522c');
         say('A seed lands in the soil.');
@@ -523,35 +522,16 @@ window.startWall = function startWall(options) {
   }
   function rain() {
     step('rain');
-    setWeather();
     say('Spring rain soaks both sides of the wall.');
     play('water');
-    let drops = 0;
     animate(
       1.45,
       (u) => {
-        const c = M.cloudAt;
+        M.rain = reduced.matches ? 0.5 : u;
         M.thaw = reduced.matches ? 1 : smooth(u);
         M.seedAt.y = L.Y - L.patch * 0.22 + 5 * M.thaw;
-        if (reduced.matches) return;
-        const span = L.Y - c.y;
-        while (drops < min(u, 0.76) * 106) {
-          drops++;
-          M.fx.push({
-            x: L.T + (Math.random() - 0.5) * L.patch * 2,
-            y: c.y + 13,
-            vx: -L.U * 8,
-            vy: span * 2.8,
-            color: '#33758d',
-            life: 0.34,
-            size: 1.95 * L.U,
-          });
-        }
       },
-      () => {
-        M.cloudAt = null;
-        decompose();
-      },
+      decompose,
       true,
     );
   }
@@ -895,6 +875,7 @@ window.startWall = function startWall(options) {
     }
     const { X, Y, B, T, top, S, height, wall, patch, sunX, sunY, sunR, flagH } = L;
     const { stage, b } = M;
+    if (stage === 'rain') L.skyTop = heading.offsetTop + heading.offsetHeight;
     art.frame($('life'), M, reduced.matches ? 2 : clock);
     if ($('things').hidden) return;
     const hideLabel = stage !== 'start' || !!drag;

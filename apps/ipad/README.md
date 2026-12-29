@@ -43,6 +43,30 @@ and Capacitor configuration are generated too. Keep the committed Swift
 To exercise the same preparation locally, run
 `./apps/ipad/ios/App/ci_scripts/ci_post_clone.sh` from the repository root.
 
+The hook checks that both Node and npm actually run before installing dependencies.
+If either check fails it tries Homebrew and checks both again. It checks the Browser
+manifest immediately after install. For an exit 134, expand the post-clone log and
+capture the first failing command, its preceding runtime paths and versions, and
+any dyld, assertion, or fatal error output. A later Swift package error alone
+cannot identify which process aborted.
+
+#### Filtering homepage changes
+
+In the Default iOS workflow, edit the branch change start condition for main.
+Under **Files and Folders** choose **Custom Conditions** and **Don't start a build**.
+Use the picker to select these repository-relative paths individually:
+
+- Folder: `understory/over-the-wall/`
+- Files: `index.html`, `home.css`, `sitemap.xml`, `tests/over-the-wall.cjs`, `tests/which-way-down.cjs`
+
+Apply the same filter to any overlapping PR condition where appropriate.
+Verify that a homepage-only change skips the workflow and a mixed change including
+`reading.js` still starts it. Keep the full checkout and leave other paths eligible.
+The bundle uses `reading.html`, the shared assets listed in
+[`readerFiles`](scripts/build-web.mjs), and the iPad tests use
+`tests/fixtures/phloem-drive.mjs`. Recheck these inputs before extending exclusions.
+See [Apple’s workflow editor walkthrough](https://developer.apple.com/videos/play/wwdc2022/110374/).
+
 Historical signed archives **1.1.0 (14)**, **(15)**, and **(16)** were built and verified locally. Build 15 added the ink-smoothing fix; build 16 added Zen Undo. They do not contain build 17's new features. The historical **1.1.0 (17)** archive at `/Users/chf/Library/Developer/Xcode/Archives/2026-09-29/Phloem 1.1.0 (17).xcarchive` has verified version/build metadata, a strict code signature, and exact HTML/JavaScript/CSS/ink-source matches after the native bundle transforms, including the older-iPadOS palette layout fallback. It lacks build 18's Pen/Highlighter switching fix. The historical **1.1.0 (18)** archive at `/Users/chf/Library/Developer/Xcode/Archives/2026-09-29/Phloem 1.1.0 (18).xcarchive` also passed version/build, strict code-signature, and exact bundled-source verification against the build 18 source after native transforms. The current **1.1.0 (19)** archive at `/Users/chf/Library/Developer/Xcode/Archives/2026-09-29/Phloem 1.1.0 (19).xcarchive` passes the same checks against build 19 source. Check App Store Connect for an already used build number before uploading; if 19 is used, increment to the next unused number and archive again.
 
 ## New in 1.2

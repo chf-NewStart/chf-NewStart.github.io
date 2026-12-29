@@ -118,13 +118,14 @@
     'Move the sun': '移动太阳',
     'Read the study': '查看原文',
     'What else can it sense?': '它还能感知什么？',
-    'Try a sketch, or watch what happens.': '点一点图案，或者看看接下来会发生什么。',
+    'Drag the sun or tap a sketch.': '拖动太阳，或点一点图案。',
     'Can it hear?': '它听得见吗？',
     'Can it smell?': '它闻得到吗？',
     'Can it taste?': '它尝得出吗？',
     'Can it feel?': '它有触觉吗？',
     'Can it see?': '它看得见吗？',
-    'see?': '看？',
+    'drag sun': '拖动太阳',
+    'Light comes from above. The shoot grows straight up.': '光从正上方照下来，嫩芽直直地向上生长。',
     'hear?': '听？',
     'smell?': '闻？',
     'taste?': '尝？',
@@ -141,7 +142,7 @@
       '根能感知溶在水里的硝酸盐。硝酸盐多的地方，侧根能长得更长。',
     'The root cap senses pressure. The tip follows the stone’s edge.':
       '根冠感受到压力，根尖就沿着石头的边缘生长。',
-    'Blue light activates proteins in the shoot. Watch the tip…': '蓝光激活了嫩芽里的感光蛋白。看看芽尖……',
+    'Drag the sun left or right. Watch the shoot follow the light.': '左右拖动太阳，看看嫩芽怎样向光生长。',
     Phototropism: '向光性',
     'shaded side': '背光面',
     'The shoot senses blue light. Cells on the shaded side stretch more, bending it toward the sun.':
@@ -188,14 +189,15 @@
   let sunDrag;
   const pace = $('pace');
   const ink = pace.querySelector('.ink');
-  const quietSeconds = 2,
-    inkSeconds = 1;
+  const quietSeconds = 0.95,
+    inkSeconds = 0.55;
+  const canSteer = () => ['light', 'reaching', 'lit'].includes(stage) && !lab.classList.contains('erasing');
   let remaining = 0;
   const fingers = new Set();
   function showPace() {
     const canPlay =
       stage === 'ready' ||
-      stage === 'light' ||
+      canSteer() ||
       stage === 'division' ||
       stage === 'ripening' ||
       (stage === 'expansion' && state.fruit.target < 1);
@@ -229,6 +231,17 @@
   function say(line) {
     status = line;
     $('prompt').textContent = tr(line);
+  }
+  const overhead = (sun) => abs(sun) < 0.1;
+  function lightLine() {
+    return overhead(state.sun)
+      ? 'Light comes from above. The shoot grows straight up.'
+      : 'The shoot senses blue light. Cells on the shaded side stretch more, bending it toward the sun.';
+  }
+  function moveSun(position) {
+    const changed = overhead(position) !== overhead(state.sun);
+    state.sun = position;
+    if (changed && stage === 'lit') $('explanation').textContent = tr(lightLine());
   }
   function controls() {
     showPace();
@@ -266,10 +279,9 @@
       line = 'The root already points in the direction of gravity, so it grows straight down.';
     else if (fruit) line = stage === 'ripening' ? ripeningLine(state.fruit.ripe) : fruit[1];
     else if (stage === 'vine' || stage === 'returning') line = harvestLine();
-    else if (lit)
-      line = 'The shoot senses blue light. Cells on the shaded side stretch more, bending it toward the sun.';
-    else if (stage === 'reaching') line = 'Blue light activates proteins in the shoot. Watch the tip…';
-    else if (shoot) line = sense?.text || 'Try a sketch, or watch what happens.';
+    else if (lit) line = lightLine();
+    else if (stage === 'reaching') line = 'Drag the sun left or right. Watch the shoot follow the light.';
+    else if (shoot) line = sense?.text || 'Drag the sun or tap a sketch.';
     const feedback = stage === 'explained' ? state.feedback : '';
     $('explanation').textContent = feedback ? tr(feedback) + (zh ? '' : ' ') + tr(line) : tr(line);
     $('explanation').hidden = !end && !shoot;
@@ -283,7 +295,8 @@
     divide.disabled = ripen.disabled = paused;
     water.disabled = paused || state.fruit.target === 1;
     if (stage === 'ripening') showColour(state.fruit.ripe);
-    $('senses').hidden = sun.hidden = !exploring;
+    $('senses').hidden = !exploring;
+    sun.hidden = !canSteer();
     for (const id of Object.keys(senses)) $(id).setAttribute('aria-pressed', String(state.sense === id));
     $('closer').hidden = !end;
     $('motion').hidden = !ready || !touch || unavailable;
@@ -357,6 +370,10 @@
   function draw() {
     if (!L) return;
     const tip = RootDrawing.frame(board, sampleBox(), state, tr);
+    if (!sun.hidden) {
+      sun.style.setProperty('--sun-x', L.span * state.sun + 'px');
+      sun.style.setProperty('--sun-y', 27 * (L.r / 125) * state.sun ** 2 * (1 - state.reach) + 'px');
+    }
     // Compare against the final point of the actual stroke, in soil radii.
     if (tip && stage === 'growing' && state.growth === 1 && state.guess) {
       const miss = hypot(tip.x - state.guess.x, tip.y - state.guess.y);
@@ -603,7 +620,12 @@
                   (t) => {
                     state.reveal = t;
                   },
-                  () => (state.guess || phone ? afterExploring(followShoot) : hold(3.4, followShoot)),
+                  () => {
+                    if (!state.guess && !phone) return hold(3.4, followShoot);
+                    // Start the reading interval when the explanation is visible.
+                    interacted();
+                    afterExploring(followShoot);
+                  },
                 );
               },
             );
@@ -716,34 +738,43 @@
   }
   for (const id of Object.keys(senses)) $(id).onclick = () => observe(id);
   function reach(dir, automatic = false) {
-    if (stage !== 'light') return;
-    if (!automatic) interacted();
-    const from = state.sun;
-    const sign = dir < 0 ? -1 : 1;
-    const target = sign * max(0.64, min(1, abs(dir)));
+    if (!canSteer() || paused) return;
+    const from = state.sun,
+      fade = state.fade,
+      growth = state.reach;
     sunDrag = null;
-    phase('reaching');
-    layout();
-    audio.play('rustle');
+    remaining = 0;
+    if (stage === 'light') {
+      phase('reaching');
+      layout();
+      audio.play('rustle');
+    } else showPace();
+    function settled() {
+      layout();
+      const next = () => eraseNotes(growVine);
+      if (automatic) return hold(4, next);
+      interacted();
+      afterExploring(next);
+    }
+    // A second gesture steers the existing shoot. Preserve every bit of
+    // growth already drawn, even if the first turn was still in progress.
     run(
-      0.52,
+      automatic ? 0.52 : max(0.04, 0.32 * (1 - fade), 0.16 * abs(dir - from)),
       (t) => {
-        state.sun = from + (target - from) * smooth(t);
-        state.fade = smooth(t);
+        moveSun(from + (dir - from) * smooth(t));
+        state.fade = fade + (1 - fade) * smooth(t);
       },
       () => {
+        if (stage === 'lit') return settled();
         state.sense = '';
-        audio.play('sprout');
+        if (!growth) audio.play('sprout');
         run(
-          2.15,
-          (t) => (state.reach = smooth(t)),
+          2.15 * (1 - growth),
+          (t) => (state.reach = growth + (1 - growth) * smooth(t)),
           () => {
             phase('lit');
-            layout();
             audio.play('write');
-            const next = () => eraseNotes(growVine);
-            if (automatic) hold(4, next);
-            else afterExploring(next);
+            settled();
           },
         );
       },
@@ -1003,31 +1034,34 @@
     return max(-1, min(1, (e.clientX - L.x) / L.span));
   }
   sun.addEventListener('pointerdown', (e) => {
-    if (stage !== 'light' || e.button !== 0 || !e.isPrimary || paused) return;
-    sunDrag = e.pointerId;
+    if (!canSteer() || e.button !== 0 || !e.isPrimary || paused) return;
+    sunDrag = { id: e.pointerId, start: state.sun, x: e.clientX };
     sun.setPointerCapture(e.pointerId);
   });
   sun.addEventListener('pointermove', (e) => {
-    if (e.pointerId !== sunDrag) return;
-    state.sun = sunPosition(e);
+    if (e.pointerId !== sunDrag?.id) return;
+    if (abs(e.clientX - sunDrag.x) >= 5) sunDrag.moved = true;
+    moveSun(sunPosition(e));
     draw();
   });
   sun.addEventListener('pointerup', (e) => {
-    if (e.pointerId !== sunDrag) return;
+    if (e.pointerId !== sunDrag?.id) return;
     const position = sunPosition(e);
-    reach(abs(position) < 0.14 ? 1 : position);
+    // Tapping the disc swaps sides. A drag keeps its exact release point.
+    const disc = !sunDrag.moved && abs(e.clientX - sunDrag.x) < 5 && abs(position - sunDrag.start) * L.span < 24;
+    reach(disc ? (sunDrag.start > 0 ? -1 : 1) : position);
   });
   function releaseSun() {
     if (sunDrag == null) return;
+    moveSun(sunDrag.start);
     sunDrag = null;
-    state.sun = 0;
     draw();
     startFrame();
   }
   sun.addEventListener('lostpointercapture', releaseSun);
   sun.addEventListener('pointercancel', releaseSun);
   sun.addEventListener('click', (e) => {
-    if (e.detail === 0) reach(1);
+    if (e.detail === 0) reach(state.sun > 0 ? -1 : 1);
   });
   sun.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
@@ -1173,6 +1207,10 @@
         state.rotation = state.gravity = 0;
         ready();
       }
+    } else {
+      // An explicit Resume skips idle time, never the drawing in progress.
+      remaining = 0;
+      if (anim?.automatic && !anim.update) anim.elapsed = anim.duration;
     }
     controls();
     layout();

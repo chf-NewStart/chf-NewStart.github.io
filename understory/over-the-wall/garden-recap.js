@@ -68,7 +68,8 @@ window.GardenRecap = (() => {
     ['M57 -32l5 -7M63 -25l10 -4', 3],
   ];
   const landing = [
-    ['M-70 27Q-50 22 -21 27T68 27', 3.2],
+    ['M-81 27Q-50 22 -21 27T68 27', 3.2],
+    ['M-66 25Q-65 16 -68 9Q-80 10 -83 -3Q-72 -3 -68 9Q-66 -4 -55 -6Q-55 7 -68 9M-66 29l-3 8m4 -6 6 5', 3],
     ['M-50 26Q-52 0 -50 -29L-22 -30L-20 25', 3.15],
     ['M-54 -30L-54 -36L-19 -37L-18 -30M-49 -17L-22 -16M-49 -3L-22 -4M-49 11L-21 11', 2.7],
     ['M-37 -29L-36 -17M-42 -17L-42 -3M-33 -3L-33 11M-41 12L-41 25', 2.4],
@@ -111,7 +112,7 @@ window.GardenRecap = (() => {
     { label: 'Flower', sketch: blossom },
     { label: 'Fruit', sketch: fruit, seedAt: [17, 3] },
     { label: 'Bird', sketch: flight, scale: 0.81, seedAt: [17, 11] },
-    { label: 'New seed', sketch: landing, scale: 0.84, seedAt: [26, 31] },
+    { label: 'Seedlings', sketch: landing, scale: 0.84, seedAt: [26, 31] },
   ];
   const lastBeat = first + stages.length * interval;
   const beats = [0, ...stages.map((_, i) => first + i * interval), lastBeat].map(
@@ -132,7 +133,7 @@ window.GardenRecap = (() => {
       'In autumn, older leaves turn yellow. The plant reuses some of their nitrogen in younger leaves.',
       'A hard winter frost kills the old plant.',
       'The old plant decomposes, returning nutrients to the soil.',
-      'In spring, the seed sprouts after rain.',
+      'After spring rain, the seed across the wall sprouts. A seed from a fallen tomato sprouts beside the old plant.',
       'Water can carry dissolved nutrients under the wall to the new roots.',
       closing,
     ]

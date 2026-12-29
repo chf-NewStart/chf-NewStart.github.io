@@ -671,14 +671,17 @@ window.GardenArt = (() => {
       );
     });
   }
+  function landingX(f) {
+    return f.x + (f.kind === 'vine' ? L.S * (f.i % 2 ? 0.056 : -0.064) : 0);
+  }
   function fallenFruit(f, wilt, decay) {
-    const { Y, S } = L;
+    const { Y } = L;
     const onVine = f.kind === 'vine';
     const drop = onVine ? between(wilt, 0.08 + f.i * 0.063, 0.34 + f.i * 0.063) : 1;
     const soften = between(wilt + decay, 0.65, 1.43);
     if (soften === 1) return;
     if (!drop) stalk(f, 0);
-    const x = f.x + (onVine ? drop * S * (f.i % 2 ? 0.056 : -0.064) : 0);
+    const x = mix(f.x, landingX(f), drop);
     if (f.kind === 'eaten') {
       move(x, Y - 2, (f.r / 32) * (1 - soften));
       line('M-28 0Q-13 -10 0 -4L10 -8L29 -1M-18 -1L9 -3', 4, red);
@@ -858,6 +861,34 @@ window.GardenArt = (() => {
     }
     back();
   }
+
+  // Follow one ripe tomato that the bird left behind. If the player
+  // dropped all the fruit, use its actual resting place by the wall.
+  function localSeed({ fruits, decay, growth }, soil) {
+    const fruit =
+      fruits.find((f) => !f.green && f.kind === 'vine') ||
+      fruits.find((f) => !f.green && f.kind === 'ground');
+    if (!fruit) return;
+    const { T, Y, U, flagH, B, wall } = L;
+    const origin = landingX(fruit);
+    const emerge = between(decay, 0.12, 0.46);
+    // Let the seed roll just clear of the bricks or the edge of the board.
+    const margin = flagH * 0.4;
+    const x = mix(origin, max(margin, min(origin, B - wall * 0.55 - margin)), emerge);
+    const sprout = max(0, growth - 0.18);
+    if (sprout) {
+      // The second seedling is a little younger and leans the other way.
+      move(x, Y, -0.75, 0, 0.75);
+      g.translate(-T, -Y);
+      youngRoots(sprout, { ...soil, reach: min(soil.reach, x, B - wall * 0.55 - x) });
+      seedling(sprout);
+      back();
+    }
+    const coat = emerge * (1 - between(sprout, 0.15, 0.36));
+    if (coat) seed(x, Y - 3, min(20, max(9, U * 11)) * coat, 0.3, ink, red);
+    return x;
+  }
+
   function frame(canvas, M, t) {
     const { d, X, Y, S, height, T, flagH, sunX, sunY, sunR } = L;
     context(canvas, d);
@@ -891,7 +922,8 @@ window.GardenArt = (() => {
     } else g.drawImage(sprig, -146, -305, 310, 306);
     back();
     if (wilt) {
-      for (const f of fruits) fallenFruit(f, wilt, decay);
+      // Keep the first ripe fruit in view when two land together.
+      for (let i = fruits.length - 1; i >= 0; i--) fallenFruit(fruits[i], wilt, decay);
       snowCover(wilt, M.thaw);
       flurry(wilt, true);
       if (decay) compost(decay);
@@ -904,6 +936,7 @@ window.GardenArt = (() => {
         else fruit(f.x, f.y, f.r, f.a, f.green, f.kind === 'ground');
       }
     }
+    const nearby = cloudAt || decay ? localSeed(M, soil) : null;
     if (seedAt) seed(seedAt.x, seedAt.y, seedAt.r, seedAt.angle, ink, red);
     if (b.visible) bird(b.x, b.y, b.scale, b.dir, t, b.flying, b.peck, b.fed, b.chirp);
     if (M.growth) {
@@ -912,12 +945,30 @@ window.GardenArt = (() => {
     }
     if (soil) nutrients(M, soil);
     if (stage === 'fed') loupe(b, M.reveal);
-    if (cloudAt) cloud(cloudAt);
-    for (const p of M.fx) {
-      const c =
-        p.color === '#33758d' ? '#a1d5f3' : p.color === '#e86825' || p.color === '#f1713b' ? red : ink;
-      dash(p.x, p.y, p.x + p.vx * 0.021, p.y + p.vy * 0.021, max(1.25, p.size), c, min(1, p.life * 4));
+    const rain = '#a1d5f3';
+    if (cloudAt) {
+      cloud(cloudAt);
+      if (nearby != null) {
+        // The same shower wets both patches. Keep the smaller cloud
+        // clear of the wall even when a tomato landed against it.
+        const half = cloudAt.s * 61;
+        const x = max(half, min(nearby, L.B - L.wall * 0.55 - half));
+        move(x, Y, -0.82, 0, 0.91);
+        g.translate(-T, -Y);
+        cloud(cloudAt);
+        for (const p of M.fx) {
+          if (p.color === '#33758d') particle(p, rain);
+        }
+        back();
+      }
     }
+    for (const p of M.fx) {
+      const c = p.color === '#33758d' ? rain : p.color === '#e86825' || p.color === '#f1713b' ? red : ink;
+      particle(p, c);
+    }
+  }
+  function particle(p, color) {
+    dash(p.x, p.y, p.x + p.vx * 0.021, p.y + p.vy * 0.021, max(1.25, p.size), color, min(1, p.life * 4));
   }
   function diagram(canvas, progress, aging) {
     context(canvas, 2);

@@ -171,7 +171,8 @@ window.RootDrawing = (() => {
     let x = -2,
       y = -79,
       a = 0;
-    const length = 25 * open + 88 * f;
+    // Leave room for the sun's rays even when it is directly overhead.
+    const length = 25 * open + 77 * f;
     const stem = new Path2D();
     stem.moveTo(x, y);
     for (let i = 0; i < length; i++) {
@@ -233,7 +234,7 @@ window.RootDrawing = (() => {
         pen('M49 1Q67 -2 93 1M80 -9L94 1L83 10', 2.8);
         back();
       }
-      label(tr('see?'), 0, 56, max(17 / size, 22), -0.065, guide);
+      label(tr('drag sun'), 0, 56, max(17 / size, 22), -0.065, guide);
     }
     back();
   }
@@ -305,6 +306,18 @@ window.RootDrawing = (() => {
     const sy = -125 * k * (1 - rise) + (sky + 27 * k * sun * sun * (1 - reach)) * rise;
     const guide = between(lift, 0.84, 0.99) * (1 - fade) * (1 - between(abs(sun), 0, 0.18));
     sunlight(sx, sy, sunScale(k, reach), rise, guide, tr);
+    // Once the other senses fade, keep inviting a change of direction.
+    // Draw only arrows with enough space on their side of the disc.
+    if (fade && !state.erase) {
+      const unit = sunScale(k, reach);
+      for (const dir of [-1, 1]) {
+        if (L.x - dir * sx < unit * 101) continue;
+        move(sx, sy, 0, unit);
+        ctx.scale(dir, 1);
+        pen('M49 1Q67 -2 93 1M80 -9L94 1L83 10', 2.8, ink, fade * 0.9);
+        back();
+      }
+    }
     // Short strokes carry the light from the moving sun to the bud,
     // before the first new section of stem starts to lengthen.
     if (sun && state.phase === 'reaching' && reach < 0.45) {
@@ -337,7 +350,7 @@ window.RootDrawing = (() => {
         back();
       }
       back();
-    } else if (reach > 0.66) {
+    } else if (reach > 0.66 && abs(sun) >= 0.1) {
       const dir = sun > 0 ? -1 : 1;
       const t = clamp((reach - 0.66) * 3) * (1 - state.erase);
       const font = max(16.5, 18.5 * size);
@@ -409,7 +422,7 @@ window.RootDrawing = (() => {
       const radius = 40 * sunScale(k, 1); // Includes the tips of the rays.
       const fit = min(radius, (x - canopy) / 2 - 7);
       const side = min(x - fit - 7, max(span * abs(sun), canopy + fit + 7));
-      const sx = x + mix(span * sun, Math.sign(sun) * side, focus);
+      const sx = x + mix(span * sun, sun < 0 ? -side : side, focus);
       ctx.save();
       ctx.globalAlpha = light;
       sunlight(sx, y + sky, mix(radius, fit, focus) / 40, 1, 0);

@@ -125,6 +125,8 @@ async function play(engine, touch) {
     await wait('come loose');
     await act('tomato3');
     await wait('Still green');
+    await wait('Tap the sun');
+    assert.equal(await el('garden').getAttribute('data-stage'), 'start');
     await act('sun');
     await wait('turn red');
     await act('again');
@@ -138,16 +140,16 @@ async function play(engine, touch) {
       await page.mouse.move(wall.x + wall.width, r.y + r.height / 2, { steps: 10 });
       await page.mouse.up();
       await wait('Thud');
+      await el('feed').waitFor();
       await act('again');
     }
     await act('tomato2');
-    await wait('skin splits');
-    await act('bird');
     await el('shoo').waitFor();
+    assert.equal(await el('garden').getAttribute('data-stage'), 'visit', 'Dropping a ripe tomato calls the bird');
     assert.ok(await el('feed').isVisible(), 'Both choices are available when the bird arrives');
     await act('shoo');
     await wait('You kept');
-    await act('bird');
+    await act('tomato2');
     await el('feed').waitFor();
     // Keep the old values too. In reduced motion, the seedling and the
     // completed board can appear within a single animation frame.
@@ -157,6 +159,19 @@ async function play(engine, touch) {
       const stages = new MutationObserver((changes) => {
         for (const change of changes) window.seasons.push(change.oldValue);
         window.headings[garden.dataset.stage] = garden.querySelector('#title').textContent;
+        if (garden.dataset.stage !== 'won') return;
+        // Sample the stems and leaves before the wipe. In both viewports this
+        // strip clears the grass, the masonry, and the sun above the far seed.
+        const canvas = garden.querySelector('#life');
+        const { width: w, height: h } = canvas;
+        window.shoots = [0.06, 0.72].map((x) => {
+          const { data } = canvas.getContext('2d').getImageData(w * x, h * 0.54, w * 0.2, h * 0.08);
+          let ink = 0;
+          for (let i = 0; i < data.length; i += 4) {
+            if (data[i] > 185 && data[i + 1] > 185 && data[i + 2] > 185 && data[i + 3] > 180) ink++;
+          }
+          return ink;
+        });
       });
       stages.observe(garden, { attributeFilter: ['data-stage'], attributeOldValue: true });
     });
@@ -173,9 +188,10 @@ async function play(engine, touch) {
     await act('return');
     // Sharing is the last decision. No taps on the bird, cloud or soil.
     await game.locator('#garden[data-stage="recap"]').waitFor({ timeout: seasonTimeout });
-    const { trail, headings } = await el('garden').evaluate((garden) => ({
+    const { trail, headings, shoots } = await el('garden').evaluate((garden) => ({
       trail: [...window.seasons, garden.dataset.stage],
       headings: window.headings,
+      shoots: window.shoots,
     }));
     assert.deepEqual(
       [headings.crossing, headings.senescing, headings.withering, headings.rain],
@@ -195,8 +211,10 @@ async function play(engine, touch) {
       'won',
       'recap',
     ]);
-    const win = touch ? /墙那边，一株幼苗/ : /Across the wall, a new plant unfolds/;
-    assert.match(await el('caption').textContent(), win);
+    assert.ok(shoots[0] > 40, 'A fallen tomato leaves a seedling beside the parent plant');
+    assert.ok(shoots[1] > 40, 'The bird-carried seed sprouts across the wall');
+    const win = touch ? '墙的两边都长出了幼苗。' : 'New plants grow on both sides of the wall.';
+    assert.equal(await el('caption').textContent(), win);
     const complete = game.locator('#recap[data-complete="true"]');
     async function checkRecap(replay = false) {
       if (touch && !replay) {

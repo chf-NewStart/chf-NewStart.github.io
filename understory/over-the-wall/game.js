@@ -306,13 +306,14 @@ window.startWall = function startWall(options) {
       shake();
     } else say('Every tomato is ripe. Your roots are still firmly planted.');
   }
-  function drop(f, dx = 0, dy = 0, offer = false) {
+  function drop(f, dx = 0, dy = 0) {
     if (action || M.b.fed) return;
     if (f.green) {
       f.kind = 'vine';
       locate(f);
       shake();
-      say('Still green. This one needs a few more sunny days.');
+      M.sunPulse = 1;
+      say('Still green. Tap the sun to let a few days pass.');
       return;
     }
     if (M.stage === 'visit') return eat();
@@ -366,17 +367,8 @@ window.startWall = function startWall(options) {
         play('thump');
         puff(f.x, L.Y - 6, '#e86825', 10);
         puff(f.x, f.y, '#ffcc68', 6);
-        step('fallen');
-        M.lastFall = f.i;
-        if (offer || M.curious) visit(f);
-        else {
-          say(
-            hit
-              ? 'Thud. The seeds are still on this side.'
-              : 'The skin splits. A dozen seeds, right at your feet.',
-          );
-          chirp();
-        }
+        say(hit ? 'Thud. The seeds are still on this side.' : 'The tomato splits open.');
+        visit(f);
       },
     );
   }
@@ -394,11 +386,13 @@ window.startWall = function startWall(options) {
       (u) => {
         const end = destination();
         const landing = place === 'meal';
-        // Depart sideways from the coping, and climb before returning to it.
-        const delayed = smooth(clamp((u - 0.38) / 0.62, 0, 1));
-        const early = smooth(min(1, u / 0.62));
-        b.x = lerp(sx * L.W, end.x, landing ? early : delayed);
-        b.y = lerp(sy * L.H, end.y, landing ? delayed : early) - sin(PI * u) * lift * L.H * 0.54;
+        // Clear the wall first, then glide diagonally to the fruit. Trace
+        // the same arc in reverse when the player shoos the bird away.
+        const t = landing ? u : 1 - u;
+        const across = lerp(smooth(min(1, t / 0.62)), smooth(t), 0.45);
+        const down = smooth(clamp((t - 0.24) / 0.76, 0, 1));
+        b.x = lerp(sx * L.W, end.x, landing ? across : 1 - across);
+        b.y = lerp(sy * L.H, end.y, landing ? down : 1 - down) - sin(PI * u) * lift * L.H * 0.54;
       },
       () => {
         b.place = place;
@@ -426,7 +420,6 @@ window.startWall = function startWall(options) {
   function shoo() {
     M.shooed = true;
     step('shoo');
-    M.curious = false;
     play('rustle');
     fly(wallPos, 'perch', 0.134, () => {
       step('fallen');
@@ -465,10 +458,8 @@ window.startWall = function startWall(options) {
   function birdTap() {
     if (action) return;
     if (M.stage === 'visit') return shoo();
-    const fruit = M.fruits.find((f) => f.kind === 'ground' && f.i === M.lastFall) || onSoil().at(-1);
-    if (fruit) return visit(fruit);
+    if (M.meal?.kind === 'ground') return visit(M.meal);
     chirp();
-    M.curious = true;
     say('The bird tilts its head. It’s watching the red fruit.');
   }
   function setWeather() {
@@ -533,7 +524,7 @@ window.startWall = function startWall(options) {
   function rain() {
     step('rain');
     setWeather();
-    say('Rain soaks the soil around the seed.');
+    say('Spring rain soaks both sides of the wall.');
     play('water');
     let drops = 0;
     animate(
@@ -605,7 +596,7 @@ window.startWall = function startWall(options) {
       },
       () => {
         step('growing');
-        say('The seed sprouts on stored food.');
+        say('A seed from the fallen fruit sprouts too.');
         play('sprout');
         animate(
           1.6,
@@ -644,7 +635,7 @@ window.startWall = function startWall(options) {
     progress = 3;
     step('won');
     $('hint').querySelector('use').setAttribute('href', '#repeat');
-    say('Across the wall, a new plant unfolds.');
+    say('New plants grow on both sides of the wall.');
     play('bird');
     animate(1.5, () => {}, explain, true);
   }
@@ -667,7 +658,7 @@ window.startWall = function startWall(options) {
     progress = 3;
     $('hint').querySelector('use').setAttribute('href', '#repeat');
     step('won');
-    say('Across the wall, a new plant unfolds.');
+    say('New plants grow on both sides of the wall.');
     render();
     explain();
   }
@@ -744,7 +735,7 @@ window.startWall = function startWall(options) {
     if (action) return;
     const choices = {
       start: ['Which part of you can come loose?', 'Try pulling a red tomato toward the wall.'],
-      fallen: ['Something up high has noticed the split fruit.', 'Tap the bird to call it down.'],
+      fallen: ['Tap a fallen tomato to bring the bird back.'],
       visit: [
         'Tap the bird to chase it away, or the split fruit to share it.',
         'Let the bird eat by touching the split tomato.',
@@ -829,8 +820,6 @@ window.startWall = function startWall(options) {
   function release(e) {
     if (!drag || drag.id !== e.pointerId) return;
     const { f, dx, dy } = drag;
-    const offered =
-      Math.hypot(e.clientX - M.b.x, e.clientY - (M.b.y - 42 * M.b.scale)) < max(38, 62 * M.b.scale);
     drag = null;
     if (action) {
       f.kind = 'vine';
@@ -840,7 +829,7 @@ window.startWall = function startWall(options) {
     if (M.stage === 'visit') {
       if (f === M.meal) eat();
       else say('The bird is looking at the tomato by its feet.');
-    } else drop(f, dx, dy, offered);
+    } else drop(f, dx, dy);
   }
   function cancelHold() {
     if (!drag) return;
@@ -1026,16 +1015,18 @@ window.startWall = function startWall(options) {
           ]
         : [
             'What happens to the old plant?',
-            tr('<p>The seed sprouts on stored food. Then its roots get to work.</p>') + soil,
+            tr(
+              '<p>A seed in a fallen tomato can sprout beside the parent plant. The bird carries another seed over the wall. Both start growing on stored food.</p>',
+            ) + soil,
           ],
       [
         'From seed to seed',
         zh
-          ? '<p>一粒种子靠储存的养分发芽。根往下扎，嫩芽向光生长。植物还能感知振动、气味、养分和触碰。</p><p>花谢后，幼果里的细胞先分裂，再吸水膨大。叶片制造的糖，一部分运到了果实里。这正是我在温室里研究的问题。</p><p>果实熟了，小鸟吃掉果肉，把种子带到墙的另一边。</p>' +
+          ? '<p>一粒种子靠储存的养分发芽。根往下扎，嫩芽向光生长。植物还能感知振动、气味、养分和触碰。</p><p>花谢后，幼果里的细胞先分裂，再吸水膨大。叶片制造的糖，一部分运到了果实里。这正是我在温室里研究的问题。</p><p>落果里的种子也能在母株旁发芽。小鸟吃掉果肉，把另一粒种子带到墙的另一边。</p>' +
             leafNote +
             soil +
             '<p>读到达尔文写樱桃和草莓的这段话时，我想到了番茄。</p><blockquote>“这种美不过是给鸟兽引路，好让它们吃下果实，把裹着粪肥的种子传到别处。”</blockquote>'
-          : '<p>A seed spends its stored food on a root and a shoot. The root grows down. The shoot bends toward light. Plants also sense vibrations, scents, nutrients and touch.</p><p>As a flower sets fruit, cells divide and then swell with water. In the greenhouse, I study how sugar gets from a leaf to a tomato.</p><p>When the tomato ripens, a bird can carry a seed away.</p>' +
+          : '<p>A seed spends its stored food on a root and a shoot. The root grows down. The shoot bends toward light. Plants also sense vibrations, scents, nutrients and touch.</p><p>As a flower sets fruit, cells divide and then swell with water. In the greenhouse, I study how sugar gets from a leaf to a tomato.</p><p>A seed in a fallen tomato can sprout beside the parent plant. The bird gives another seed a chance to grow beyond the wall.</p>' +
             leafNote +
             soil +
             '<p>This passage about cherries and strawberries made me think of tomatoes.</p><blockquote>“But this beauty serves merely as a guide to birds and beasts, in order that the fruit may be devoured and the manured seeds disseminated…”</blockquote>',

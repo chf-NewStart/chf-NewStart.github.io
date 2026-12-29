@@ -151,8 +151,8 @@
 #sun:focus-visible::before {
   content: '';
   position: absolute;
-  top: 37%;
-  left: 50%;
+  top: calc(37% + var(--sun-y, 0px));
+  left: calc(50% + var(--sun-x, 0px));
   height: 78%;
   aspect-ratio: 1;
   transform: translate(-50%, -50%);

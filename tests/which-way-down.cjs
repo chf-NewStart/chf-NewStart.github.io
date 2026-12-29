@@ -141,7 +141,7 @@ async function growFromSeed() {
     assert.ok(await game.locator('#experiment').isHidden());
 
     // The first decision belongs to the player. Waiting well beyond the
-    // three-second growth timer must never drop a fruit or summon the bird.
+    // growth timer must never drop a fruit or summon the bird.
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.clock.runFor(20_000);
     assert.equal(await game.locator('#bird').getAttribute('aria-label'), 'Call the bird');
@@ -152,9 +152,7 @@ async function growFromSeed() {
     const press = (id) => game.locator('#' + id).evaluate((el) => el.click());
     await press('tomato0');
     await page.clock.runFor(500);
-    await press('bird');
-    await page.clock.runFor(500);
-    assert.ok(await game.locator('#choice').isVisible());
+    assert.ok(await game.locator('#choice').isVisible(), 'The bird flies to the dropped tomato automatically');
     await page.clock.runFor(8_000);
     assert.ok(await game.locator('#choice').isVisible(), 'The bird never decides for you');
     await press('feed');
@@ -201,7 +199,7 @@ async function growFromSeed() {
 }
 
 // Reduced motion makes taps immediate. Step the clock explicitly to check
-// that the drawing stays in the player's hands for three active seconds.
+// that the drawing stays in the player's hands for 1.5 active seconds.
 async function playFruit(page, game) {
   const el = (id) => game.locator('#' + id);
   const picture = () => el('board').evaluate((canvas) => canvas.toDataURL());
@@ -238,14 +236,14 @@ async function playFruit(page, game) {
   const first = await counts();
   const tapped = first.indexOf(2);
   assert.ok(tapped >= 0 && first.every((n, i) => i === tapped || n === 1));
-  await page.clock.runFor(1_850);
+  await page.clock.runFor(800);
   assert.equal(await pace(), 'explore');
   assert.ok(await ink.isHidden());
-  await page.clock.runFor(350);
+  await page.clock.runFor(300);
   assert.equal(await pace(), 'resume');
   assert.ok(await ink.isVisible());
   const widthBefore = (await ink.boundingBox()).width;
-  await page.clock.runFor(600);
+  await page.clock.runFor(250);
   assert.ok((await ink.boundingBox()).width > widthBefore, 'The resume line grows');
   assert.deepEqual(await counts(), first, 'Autoplay has not added any walls');
 
@@ -258,10 +256,10 @@ async function playFruit(page, game) {
     second[tapped]++;
     assert.deepEqual(await counts(), second, 'Magnification keeps the same patch under the fingertip');
   }
-  await page.clock.runFor(1_850);
+  await page.clock.runFor(800);
   assert.equal(await pace(), 'explore', 'A new tap restarts the quiet interval');
   assert.ok(await ink.isHidden());
-  await page.clock.runFor(950);
+  await page.clock.runFor(300);
   assert.equal(await pace(), 'resume');
   assert.deepEqual(await counts(), second);
   const toggle = () => el('autoplay').evaluate((button) => button.click());
@@ -270,10 +268,9 @@ async function playFruit(page, game) {
   assert.equal(await pace(), 'paused');
   assert.deepEqual(await counts(), second);
   await toggle();
-  assert.equal(await pace(), 'resume');
-  await page.clock.runFor(400);
-  assert.ok(['watch', 'play'].includes(await pace()), 'The time-lapse resumes after three seconds');
-  assert.notDeepEqual(await counts(), second, 'Another cell starts dividing when the line finishes');
+  await page.clock.runFor(80);
+  assert.ok(['watch', 'play'].includes(await pace()), 'Resume bypasses the remaining countdown');
+  assert.notDeepEqual(await counts(), second, 'Another cell starts dividing immediately after Resume');
 
   await advanceTo('water');
   const small = await picture();
@@ -312,11 +309,11 @@ async function playFruit(page, game) {
   assert.ok(ripe > (await redInk()) + 250, 'Rewinding turns the red fruit green again');
   await slider.press('End');
   assert.equal(await slider.inputValue(), '100');
-  await page.clock.runFor(2_800);
+  await page.clock.runFor(1_350);
   assert.equal(await pace(), 'resume');
   assert.ok(await slider.isVisible(), 'A ripe fruit still allows a rewind during the countdown');
-  await page.clock.runFor(400);
-  assert.ok(await slider.isHidden(), 'Letting go returns control to the time-lapse');
+  await page.clock.runFor(250);
+  assert.ok(await slider.isHidden(), 'The time-lapse resumes 1.5 seconds after the last input');
   await el('reset').tap();
   assert.ok(await game.locator('#experiment[data-phase="seed"]').isVisible(), 'Reset returns to the seed');
   assert.ok(await el('ripen').isHidden());
@@ -360,8 +357,8 @@ async function play(touch) {
       await el('board').evaluate(() => {
         const draw = RootDrawing.frame;
         RootDrawing.frame = (canvas, layout, state, tr) => {
-          const { rotation, guess } = state;
-          window.soilPose = { rotation, guess: guess ? { x: guess.x, y: guess.y } : null };
+          const { rotation, guess, sun } = state;
+          window.soilPose = { rotation, guess: guess ? { x: guess.x, y: guess.y } : null, sun };
           return draw(canvas, layout, state, tr);
         };
       });
@@ -415,6 +412,16 @@ async function play(touch) {
       await phase('lit').waitFor({ timeout: touch ? 1600 : 5500 });
       await el('explanation').filter({ hasText: text }).waitFor();
     }
+    async function tapSky(side) {
+      const sun = el('sun');
+      const { width, height } = await sun.boundingBox();
+      await sun.tap({ position: { x: width * (side < 0 ? 0.18 : 0.82), y: height / 2 } });
+    }
+    async function expectSunRight() {
+      const boardFrame = await (await frame.elementHandle()).contentFrame();
+      // Reduced motion gets only a few frames to apply the new direction.
+      await boardFrame.waitForFunction(() => window.soilPose.sun > 0, null, { timeout: touch ? 300 : 1200 });
+    }
     async function inspectShoot(name) {
       const activate = (id) => (touch ? el(id).tap() : el(id).press('Enter'));
       await activate('closer');
@@ -467,8 +474,11 @@ async function play(touch) {
       await checkGuess(0, 0.04, 0.76);
       await followShoot();
       await explore();
-      await el('sun').tap();
+      await tapSky(-1);
       await lit(/光/);
+      assert.ok((await pose()).sun < 0, 'Tapping the left side moves the sun left');
+      await tapSky(1);
+      await expectSunRight();
       await inspectShoot('向光性');
       await open('experiment=senses');
       await phase('light').waitFor();
@@ -500,9 +510,27 @@ async function play(touch) {
       await page.mouse.move(sun.x + sun.width / 2, y);
       await page.mouse.down();
       await page.mouse.move(sun.x + sun.width * 0.9, y, { steps: 12 });
+      assert.ok((await pose()).sun > 0, 'The sun tracks the first drag before release');
+      await page.mouse.up();
+      await phase('reaching').waitFor();
+      await page.mouse.down();
+      await page.mouse.move(sun.x + sun.width * 0.1, y, { steps: 8 });
+      assert.ok((await pose()).sun < 0, 'A second drag can reverse the light while the shoot grows');
       await page.mouse.up();
       await lit(/light/i);
+      assert.ok((await pose()).sun < 0, 'The shoot finishes facing the last chosen direction');
       await inspectShoot('Phototropism');
+      await page.mouse.move(sun.x + sun.width * 0.1, y);
+      await page.mouse.down();
+      await page.mouse.move(sun.x + sun.width * 0.5, y, { steps: 6 });
+      assert.match(await el('explanation').textContent(), /straight up/, 'The caption follows a held drag');
+      await page.mouse.move(sun.x + sun.width * 0.1, y, { steps: 6 });
+      assert.match(await el('explanation').textContent(), /shaded side/);
+      await page.mouse.up();
+      await page.waitForTimeout(380);
+      assert.ok((await pose()).sun < 0, 'A drag back to the starting point is not a tap');
+      await el('sun').press('ArrowRight');
+      await expectSunRight();
 
       for (const key of ['Space', 'Enter']) {
         await el('reset').press('Enter');
@@ -530,6 +558,7 @@ async function play(touch) {
       await followShoot();
       await el('sun').press('ArrowLeft');
       await lit(/light/i);
+      assert.ok((await pose()).sun < 0, 'ArrowLeft moves the light to the left');
     }
     assert.deepEqual(errors, []);
     console.log(

@@ -66,7 +66,7 @@ window.RootDrawing = (() => {
     const ground = 'M-118 -49Q-79 -47 -46 -51Q-32 -54 -11 -51M-3 -51Q26 -49 50 -52T121 -51';
     pen(ground, 2.5);
     pen(
-      'M-98 -49l-7 -12M-96 -50q-1 -17 9 -22M-91 -48q4 -10 12 -12M-62 -51l-4 -6M65 -52q3 -12 9 -16M69 -53q6 -5 12 -5M66 -53q0 -10 -6 -12M91 -51l6 -7',
+      'M-98 -49l-7 -12M-96 -50q-1 -17 9 -22M-91 -48q4 -10 12 -12M84 -52q3 -12 9 -16M88 -53q6 -5 12 -5M85 -53q0 -10 -6 -12',
       1.95,
     );
     pen(
@@ -122,17 +122,24 @@ window.RootDrawing = (() => {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const spectators = new Image();
   spectators.src = 'spectators.webp';
-  function watchSeed(t, pair) {
-    if (!spectators.complete || !spectators.naturalWidth || t >= 0.98) return;
-    for (let side = 0; side < 2; side++) {
-      const row = 2 * pair + side;
-      const beat = t - 0.45 - side * 0.08;
+  // Left to right, along the uneven soil line. Leave the middle open
+  // for the shoot and let the cheer travel across the group.
+  const crowd = [
+    { row: 0, x: -65, y: -49, hop: 5 },
+    { row: 2, x: -36, y: -52, hop: 7 },
+    { row: 1, x: 36, y: -51, hop: 8 },
+    { row: 3, x: 65, y: -52, hop: 5 },
+  ];
+  function watchSeed(t) {
+    if (!spectators.complete || !spectators.naturalWidth || t >= 0.88) return;
+    for (const [i, { row, x, y, hop }] of crowd.entries()) {
+      const beat = t - 0.41 - i * 0.055;
       const jump = reduced.matches ? 0 : clamp(beat / 0.19);
-      const height = 4 * jump * (1 - jump) * (side ? 7 : 5);
+      const height = 4 * jump * (1 - jump) * hop;
       const pose = beat < -0.06 ? 0 : beat < 0 ? 1 : 2;
-      move(side ? 46 : -49, -51 - height);
-      ctx.globalAlpha = 1 - between(t, 0.83, 0.98);
-      ctx.scale(side ? -1 : 1, 1);
+      move(x, y - height);
+      ctx.globalAlpha = 1 - between(t, 0.76, 0.88);
+      ctx.scale(x > 0 ? -1 : 1, 1);
       ctx.drawImage(spectators, pose * 160, row * 128, 160, 128, -20, -30, 40, 32);
       back();
     }
@@ -498,7 +505,7 @@ window.RootDrawing = (() => {
     move(0, 0, rotation, k);
     soil(state.lift);
     sprout(state.germination);
-    if (phase === 'seed') watchSeed(state.germination, state.pair);
+    if (phase === 'seed') watchSeed(state.germination);
     const tip = growingRoot(bend, growth, between(state.lift, 0.53, 0.95));
     const open = between(state.lift, 0.55, 0.94);
     if (open) shoot(state.reach, state.sun, open);

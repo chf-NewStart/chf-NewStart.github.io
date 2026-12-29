@@ -525,7 +525,6 @@
     // Show a few small turns for spectators. Any input takes over this clock.
     hold(2.4, () => turnSoil(1, 4));
   }
-  let nextPair = 0;
   function seedFrame(t) {
     // Rain, underline and spectators all pause with the seed.
     state.germination = reduced.matches ? Math.floor(t * 3) / 3 : (t - 0.16) / 0.84;
@@ -570,8 +569,6 @@
       return explore();
     }
     // Let the first shower reach the seed before the root starts growing.
-    state.pair = nextPair;
-    nextPair = 1 - nextPair;
     seedFrame(0);
     phase('seed');
     say('Spring rain. The root comes first.');

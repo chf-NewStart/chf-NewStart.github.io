@@ -738,11 +738,10 @@
   }
   for (const id of Object.keys(senses)) $(id).onclick = () => observe(id);
   function reach(dir, automatic = false) {
-    if (!canSteer() || paused) return;
+    if (!canSteer() || paused || sunDrag) return;
     const from = state.sun,
       fade = state.fade,
       growth = state.reach;
-    sunDrag = null;
     remaining = 0;
     if (stage === 'light') {
       phase('reaching');
@@ -1004,6 +1003,7 @@
   );
   function releasePointer(e) {
     if (state.scrubbing && e.isPrimary) releaseFruit();
+    if (e.pointerId === sunDrag?.id) return releaseSun(e);
     if (fingers.delete(e.pointerId)) startFrame();
   }
   function releaseAll() {
@@ -1030,36 +1030,41 @@
       },
     );
   }
-  function sunPosition(e) {
-    return max(-1, min(1, (e.clientX - L.x) / L.span));
+  function sunPosition(x) {
+    return max(-1, min(1, (x - L.x) / L.span));
   }
   sun.addEventListener('pointerdown', (e) => {
-    if (!canSteer() || e.button !== 0 || !e.isPrimary || paused) return;
-    sunDrag = { id: e.pointerId, start: state.sun, x: e.clientX };
+    if (!canSteer() || e.button !== 0 || !e.isPrimary || paused || sunDrag) return;
     sun.setPointerCapture(e.pointerId);
+    sunDrag = { id: e.pointerId, x: e.clientX, moved: false };
   });
+  // Keep a drag inside the sky in mobile web views. Leave the rest of
+  // the page scrollable, including gestures that start outside the sun.
+  sun.addEventListener('touchmove', (e) => {
+    if (sunDrag && e.cancelable && e.touches.length === 1) e.preventDefault();
+  }, { passive: false });
   sun.addEventListener('pointermove', (e) => {
     if (e.pointerId !== sunDrag?.id) return;
-    if (abs(e.clientX - sunDrag.x) >= 5) sunDrag.moved = true;
-    moveSun(sunPosition(e));
+    if (!sunDrag.moved && abs(e.clientX - sunDrag.x) < 5) return;
+    sunDrag.moved = true;
+    moveSun(sunPosition(e.clientX));
     draw();
   });
-  sun.addEventListener('pointerup', (e) => {
-    if (e.pointerId !== sunDrag?.id) return;
-    const position = sunPosition(e);
-    // Tapping the disc swaps sides. A drag keeps its exact release point.
-    const disc = !sunDrag.moved && abs(e.clientX - sunDrag.x) < 5 && abs(position - sunDrag.start) * L.span < 24;
-    reach(disc ? (sunDrag.start > 0 ? -1 : 1) : position);
-  });
-  function releaseSun() {
-    if (sunDrag == null) return;
-    moveSun(sunDrag.start);
+  function releaseSun(e) {
+    const drag = sunDrag;
+    if (!drag || (e && e.pointerId !== drag.id)) return;
     sunDrag = null;
-    draw();
-    startFrame();
+    // A browser can take capture without ever sending pointerup. Commit
+    // the last drawn position even if the release reports a different x.
+    fingers.delete(drag.id);
+    if (drag.moved) return reach(state.sun);
+    if (e?.type !== 'pointerup') return startFrame();
+    // Only a deliberate tap on the disc swaps sides.
+    const position = sunPosition(drag.x);
+    const disc = abs(position - state.sun) * L.span < 24;
+    reach(disc ? (state.sun > 0 ? -1 : 1) : position);
   }
   sun.addEventListener('lostpointercapture', releaseSun);
-  sun.addEventListener('pointercancel', releaseSun);
   sun.addEventListener('click', (e) => {
     if (e.detail === 0) reach(state.sun > 0 ? -1 : 1);
   });
@@ -1198,10 +1203,11 @@
   $('retry').onclick = () => reset('gravity');
   $('reset').onclick = () => reset();
   $('autoplay').onclick = () => {
+    // Finish a held gesture before pause disables the controls.
+    if (!paused) releaseAll();
     paused = !paused;
     if (paused) {
       audio.reset();
-      releaseAll();
       if (stage === 'ready' && !anim) {
         stopMotion();
         state.rotation = state.gravity = 0;

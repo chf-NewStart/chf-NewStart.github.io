@@ -431,6 +431,30 @@ async function play(touch) {
       const { width, height } = await sun.boundingBox();
       await sun.tap({ position: { x: width * (side < 0 ? 0.18 : 0.82), y: height / 2 } });
     }
+    async function interruptedDrag(pointerId, end, from, to) {
+      const last = await el('sun').evaluate((sun, { pointerId, end, from, to }) => {
+        const { left, top, width, height } = sun.getBoundingClientRect();
+        const send = (type, x) => sun.dispatchEvent(new PointerEvent(type, {
+          bubbles: true, pointerType: 'touch', pointerId, isPrimary: true,
+          clientX: left + width * x, clientY: top + height / 2,
+        }));
+        // A synthetic touch has no native pointer for WebKit to capture.
+        sun.setPointerCapture = () => {};
+        try {
+          send('pointerdown', from);
+          send('pointermove', to);
+          const last = window.soilPose.sun;
+          send(end, 0.5); // The browser reports the centre on release.
+          return last;
+        } finally {
+          delete sun.setPointerCapture;
+        }
+      }, { pointerId, end, from, to });
+      assert.ok(last * (to - 0.5) > 0, 'The dragged sun crosses to the chosen side');
+      assert.equal((await pose()).sun, last, end + ' does not reset the sun');
+      await game.locator('#experiment[data-phase="lit"] #pace[data-state="explore"]').waitFor({ timeout: 1600 });
+      assert.equal((await pose()).sun, last, end + ' preserves the last visible position');
+    }
     async function expectSunRight() {
       const boardFrame = await (await frame.elementHandle()).contentFrame();
       // Reduced motion gets only a few frames to apply the new direction.
@@ -512,6 +536,15 @@ async function play(touch) {
       await lit(/光/);
       await el('reset').tap();
       await ready();
+
+      await open('experiment=senses');
+      await phase('light').waitFor();
+      await watchSoil();
+      await el('smell').tap();
+      await interruptedDrag(7, 'pointercancel', 0.5, 0.8);
+      await interruptedDrag(8, 'lostpointercapture', 0.8, 0.2);
+      await interruptedDrag(9, 'pointerup', 0.2, 0.8);
+      await phase('vine').waitFor(); // No stranded finger can block autoplay.
     } else {
       await open('experiment=gravity');
       await ready();
